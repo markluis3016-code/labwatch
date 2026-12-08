@@ -6,6 +6,7 @@ import '../../../shared/errors/app_failure.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_validators.dart';
 import 'auth_widgets.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -105,7 +106,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             autovalidateMode: AutovalidateMode.onUserInteraction,
             decoration: const InputDecoration(
               labelText: 'Email address',
-              prefixIcon: Icon(Icons.mail_outline),
+              prefixIcon: Icon(AppIcons.email),
             ),
             validator: AuthValidators.email,
             onFieldSubmitted: (_) => _submit(),

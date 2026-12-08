@@ -7,6 +7,7 @@ import '../../../shared/errors/app_failure.dart';
 import '../../../shared/models/app_settings.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../data/settings_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -111,7 +112,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             'Cloud Function scheduler. Device shutoff is not '
                             'automatic unless a tested gateway integration is '
                             'configured.',
-                        icon: Icons.energy_savings_leaf_outlined,
+                        icon: AppIcons.categoryEnergy,
                       ),
                       if (isAdmin) ...[
                         const SizedBox(height: 14),
@@ -125,7 +126,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   child:
                                       CircularProgressIndicator(strokeWidth: 2.5),
                                 )
-                              : const Icon(Icons.save_outlined, size: 18),
+                              : const Icon(AppIcons.save, size: 18),
                           label: const Text('Save system settings'),
                         ),
                       ],
@@ -177,14 +178,14 @@ class _AppearanceSelector extends StatelessWidget {
         final wide = constraints.maxWidth >= 420;
         final light = _AppearanceCard(
           selected: mode == ThemeMode.light,
-          icon: Icons.light_mode_outlined,
+          icon: AppIcons.lightMode,
           title: 'Light mode',
           subtitle: 'Clean, bright interface for well-lit environments.',
           onTap: () => onChanged(ThemeMode.light),
         );
         final dark = _AppearanceCard(
           selected: mode == ThemeMode.dark,
-          icon: Icons.dark_mode_outlined,
+          icon: AppIcons.darkMode,
           title: 'Dark mode',
           subtitle: 'High-contrast interface for low-light use.',
           onTap: () => onChanged(ThemeMode.dark),
@@ -270,7 +271,7 @@ class _AppearanceCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Icon(
-                selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                selected ? AppIcons.statusAvailable : AppIcons.statusUnknown,
                 color: selected ? scheme.primary : scheme.onSurfaceVariant,
               ),
             ],

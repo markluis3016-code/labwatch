@@ -3,12 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_failure.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class LoadFailureView {
   const LoadFailureView({
     required this.title,
     required this.message,
-    this.icon = Icons.cloud_off_outlined,
+    this.icon = AppIcons.cloudOff,
   });
 
   final String title;
@@ -45,7 +46,7 @@ LoadFailureView describeFirestoreLoadError(
           message:
               "You don't have permission to access $resource. "
               'Sign in with an authorised account or contact an administrator.',
-          icon: Icons.lock_outline,
+          icon: AppIcons.lock,
         );
       case 'unauthenticated':
         return const LoadFailureView(
@@ -53,7 +54,7 @@ LoadFailureView describeFirestoreLoadError(
           message:
               'Your sign-in session has expired. Please sign out and sign in '
               'again, then retry.',
-          icon: Icons.login,
+          icon: AppIcons.login,
         );
       case 'failed-precondition':
         final missingIndex =
@@ -67,7 +68,7 @@ LoadFailureView describeFirestoreLoadError(
                   'administrator to deploy the required Firestore indexes.'
               : 'The request could not be completed because the data or '
                   'database state is not ready. Please try again later.',
-          icon: Icons.build_circle_outlined,
+          icon: AppIcons.statusMaintenance,
         );
       case 'unavailable':
       case 'deadline-exceeded':
@@ -77,7 +78,7 @@ LoadFailureView describeFirestoreLoadError(
           message:
               'Unable to connect. Please check your internet connection and '
               'try again.',
-          icon: Icons.wifi_off_rounded,
+          icon: AppIcons.wifiOff,
         );
       case 'not-found':
         return LoadFailureView(
@@ -85,7 +86,7 @@ LoadFailureView describeFirestoreLoadError(
           message:
               'The requested $resource could not be found. It may have been '
               'removed or is not available yet.',
-          icon: Icons.search_off,
+          icon: AppIcons.searchOff,
         );
       case 'invalid-argument':
         return LoadFailureView(
@@ -93,13 +94,13 @@ LoadFailureView describeFirestoreLoadError(
           message:
               'The request for $resource is not valid. Please contact the '
               'administrator if this keeps happening.',
-          icon: Icons.error_outline,
+          icon: AppIcons.error,
         );
       case 'cancelled':
         return const LoadFailureView(
           title: 'Request cancelled',
           message: 'The request was cancelled. Please try again.',
-          icon: Icons.cancel_outlined,
+          icon: AppIcons.cancel,
         );
       case 'resource-exhausted':
       case 'aborted':
@@ -107,7 +108,7 @@ LoadFailureView describeFirestoreLoadError(
           title: 'Please try again',
           message:
               'The service is busy right now. Please try again in a moment.',
-          icon: Icons.hourglass_empty,
+          icon: AppIcons.hourglassEmpty,
         );
     }
   }
@@ -121,7 +122,7 @@ LoadFailureView describeFirestoreLoadError(
       title: 'Unable to connect',
       message:
           'Unable to connect. Please check your internet connection and try again.',
-      icon: Icons.wifi_off_rounded,
+      icon: AppIcons.wifiOff,
     );
   }
 
@@ -130,7 +131,7 @@ LoadFailureView describeFirestoreLoadError(
     message:
         'Could not load $resource right now. Please try again. If the problem '
         'continues, contact an administrator.',
-    icon: Icons.error_outline,
+    icon: AppIcons.error,
   );
 }
 

@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../data/activity_providers.dart';
 import '../domain/activity_entry.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class ActivityScreen extends ConsumerWidget {
   const ActivityScreen({super.key});
@@ -59,7 +60,7 @@ class ActivityScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.history, size: 44),
+            const Icon(AppIcons.history, size: 44),
             const SizedBox(height: 10),
             Text(
               'No activity yet.',
@@ -83,7 +84,7 @@ class ActivityScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 44),
+            const Icon(AppIcons.cloudOff, size: 44),
             const SizedBox(height: 10),
             Text(
               'Could not load activity.',
@@ -182,13 +183,13 @@ class _ActivityCard extends StatelessWidget {
       };
 
   static (IconData, Color) _visual(String action) => switch (action) {
-        'login' => (Icons.login, AppColors.success),
-        'logout' => (Icons.logout, AppColors.royal),
-        'profile_updated' => (Icons.person_outline, AppColors.royal),
-        'user_approved' => (Icons.verified_user_outlined, AppColors.success),
-        'user_rejected' => (Icons.block_outlined, AppColors.critical),
-        'user_updated' => (Icons.manage_accounts_outlined, AppColors.warning),
-        'command_queued' => (Icons.lightbulb_outline, AppColors.warning),
-        _ => (Icons.history, AppColors.royal),
+        'login' => (AppIcons.login, AppColors.success),
+        'logout' => (AppIcons.logout, AppColors.royal),
+        'profile_updated' => (AppIcons.account, AppColors.royal),
+        'user_approved' => (AppIcons.verified, AppColors.success),
+        'user_rejected' => (AppIcons.block, AppColors.critical),
+        'user_updated' => (AppIcons.userManagement, AppColors.warning),
+        'command_queued' => (AppIcons.lightbulb, AppColors.warning),
+        _ => (AppIcons.history, AppColors.royal),
       };
 }

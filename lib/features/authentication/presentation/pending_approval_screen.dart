@@ -5,6 +5,7 @@ import '../../../core/widgets/account_chips.dart';
 import '../../../shared/models/app_user.dart';
 import '../data/auth_repository.dart';
 import 'auth_widgets.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 /// Shown to signed-in, verified accounts that are still pending approval or
 /// have been deactivated. It refreshes live when an admin changes the status.
@@ -62,7 +63,7 @@ class PendingApprovalScreen extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                pending ? Icons.hourglass_top_rounded : Icons.block_outlined,
+                pending ? AppIcons.reservationPending : AppIcons.block,
                 size: 34,
                 color: scheme.onSecondaryContainer,
               ),

@@ -38,6 +38,7 @@ class AppNotification {
     required this.createdAt,
     this.route = '/alerts',
     this.severity = AlertSeverity.warning,
+    this.labLabel = '',
   });
 
   final String key;
@@ -47,6 +48,9 @@ class AppNotification {
   final DateTime? createdAt;
   final String route;
   final AlertSeverity severity;
+
+  /// Laboratory name/identifier when relevant (e.g. alert-derived notifications).
+  final String labLabel;
 }
 
 /// Pure builder so notification rules are unit testable without Firestore.
@@ -58,11 +62,17 @@ class NotificationBuilder {
     required bool accountNeedsAttention,
     required String? accountMessage,
     required DateTime now,
+    String Function(String labId)? labLabelForId,
   }) {
     final items = <AppNotification>[];
 
     for (final alert in alerts) {
       if (alert.status.isResolved) continue;
+      final labLabel = alert.labId.trim().isEmpty
+          ? ''
+          : (labLabelForId?.call(alert.labId).trim().isNotEmpty == true
+              ? labLabelForId!(alert.labId).trim()
+              : alert.labId);
       items.add(
         AppNotification(
           key: 'alert:${alert.id}',
@@ -78,6 +88,7 @@ class NotificationBuilder {
           createdAt: alert.createdAt,
           route: '/alerts',
           severity: alert.severity,
+          labLabel: labLabel,
         ),
       );
     }
@@ -98,6 +109,7 @@ class NotificationBuilder {
           createdAt: now,
           route: '/schedule',
           severity: AlertSeverity.info,
+          labLabel: reservation.labName,
         ),
       );
     }

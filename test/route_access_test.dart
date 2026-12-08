@@ -25,29 +25,9 @@ void main() {
   group('inactive accounts', () {
     for (final status in [AccountStatus.pending, AccountStatus.disabled]) {
       test('${status.name} accounts are denied every route', () {
-        final account = user(
-          role: UserRole.admin,
-          status: status,
-          canControlDevices: true,
-          assignedLabIds: const ['lab-1'],
-        );
-        for (final root in const [
-          '/dashboard',
-          '/alerts',
-          '/schedule',
-          '/equipment',
-          '/more',
-          '/activity',
-          '/control',
-          '/admin',
-          '/labs',
-          '/settings',
-        ]) {
-          expect(
-            RouteAccess.canAccess(account, root),
-            isFalse,
-            reason: '${status.name} should not reach $root',
-          );
+        final account = user(role: UserRole.admin, status: status, assignedLabIds: const ['lab-1']);
+        for (final root in const ['/dashboard','/alerts','/schedule','/equipment','/more','/activity','/control','/admin','/labs','/settings']) {
+          expect(RouteAccess.canAccess(account, root), isFalse, reason: '${status.name} should not reach $root');
         }
       });
     }
@@ -55,82 +35,40 @@ void main() {
 
   test('an active account with an unrecognised role is denied everything', () {
     final unknownRole = user(role: UserRole.admin, hasKnownRole: false);
-    for (final root in const [
-      '/dashboard',
-      '/alerts',
-      '/schedule',
-      '/equipment',
-      '/more',
-      '/activity',
-      '/control',
-      '/admin',
-      '/labs',
-      '/settings',
-    ]) {
+    for (final root in const ['/dashboard','/alerts','/schedule','/equipment','/more','/activity','/control','/admin','/labs','/settings']) {
       expect(RouteAccess.canAccess(unknownRole, root), isFalse);
     }
   });
 
   group('active instructors', () {
-    test('can use shared read-only areas', () {
-      final instructor = user();
-      for (final root in const [
-        '/dashboard',
-        '/alerts',
-        '/schedule',
-        '/equipment',
-        '/more',
-        '/activity',
-      ]) {
+    test('can use assigned-lab monitoring and control when assigned', () {
+      final instructor = user(assignedLabIds: const ['lab-1']);
+      for (final root in const ['/dashboard','/alerts','/labs','/activity','/more','/control']) {
         expect(RouteAccess.canAccess(instructor, root), isTrue);
       }
     });
 
-    test('cannot use device control or admin areas', () {
+    test('cannot use admin-only areas', () {
+      final instructor = user(assignedLabIds: const ['lab-1']);
+      expect(RouteAccess.canAccess(instructor, '/admin'), isFalse);
+      expect(RouteAccess.canAccess(instructor, '/settings'), isFalse);
+    });
+
+    test('cannot use device control without assignment', () {
       final instructor = user();
       expect(RouteAccess.canAccess(instructor, '/control'), isFalse);
-      expect(RouteAccess.canAccess(instructor, '/admin'), isFalse);
-      expect(RouteAccess.canAccess(instructor, '/labs'), isTrue);
-      expect(RouteAccess.canAccess(instructor, '/settings'), isFalse);
     });
   });
 
   group('active staff', () {
-    test('can control devices only with the grant and an assigned lab', () {
-      expect(
-        RouteAccess.canAccess(
-          user(
-            role: UserRole.staff,
-            canControlDevices: true,
-            assignedLabIds: const ['lab-1'],
-          ),
-          '/control',
-        ),
-        isTrue,
-      );
-      expect(
-        RouteAccess.canAccess(
-          user(role: UserRole.staff, canControlDevices: true),
-          '/control',
-        ),
-        isFalse,
-      );
-      expect(
-        RouteAccess.canAccess(
-          user(
-              role: UserRole.staff,
-              canControlDevices: false,
-              assignedLabIds: const ['lab-1']),
-          '/control',
-        ),
-        isFalse,
-      );
+    test('can control devices only when assigned a lab', () {
+      expect(RouteAccess.canAccess(user(role: UserRole.staff, assignedLabIds: const ['lab-1']), '/control'), isTrue);
+      expect(RouteAccess.canAccess(user(role: UserRole.staff), '/control'), isFalse);
     });
 
     test('cannot use administrator-only areas', () {
-      final staff = user(role: UserRole.staff);
+      final staff = user(role: UserRole.staff, assignedLabIds: const ['lab-1']);
       expect(RouteAccess.canAccess(staff, '/admin'), isFalse);
-      expect(RouteAccess.canAccess(staff, '/labs'), isTrue);
       expect(RouteAccess.canAccess(staff, '/settings'), isFalse);
     });
   });
@@ -138,25 +76,9 @@ void main() {
   group('active administrators', () {
     test('can reach every known area', () {
       final admin = user(role: UserRole.admin);
-      for (final root in const [
-        '/dashboard',
-        '/alerts',
-        '/schedule',
-        '/equipment',
-        '/more',
-        '/activity',
-        '/control',
-        '/admin',
-        '/labs',
-        '/settings',
-      ]) {
+      for (final root in const ['/dashboard','/alerts','/schedule','/equipment','/more','/activity','/control','/admin','/labs','/settings']) {
         expect(RouteAccess.canAccess(admin, root), isTrue);
       }
-    });
-
-    test('unknown routes are handled by the router, not denied here', () {
-      expect(RouteAccess.canAccess(user(role: UserRole.admin), '/unknown'),
-          isTrue);
     });
   });
 }

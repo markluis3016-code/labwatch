@@ -22,11 +22,17 @@ class DataOriginBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color),
+          border: Border.all(color: color.withValues(alpha: 0.8)),
         ),
-        child: Text(label,
-            style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.2,
+          ),
+        ),
       ),
     );
   }
@@ -62,9 +68,13 @@ class SummaryCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(child: Text(title, style: t.labelLarge)),
             ]),
-            Text(value,
-                style: t.titleLarge
-                    ?.copyWith(color: color, fontWeight: FontWeight.w700)),
+            Text(
+              value,
+              style: t.titleLarge?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             if (subtitle != null) Text(subtitle!, style: t.bodySmall),
           ],
         ),

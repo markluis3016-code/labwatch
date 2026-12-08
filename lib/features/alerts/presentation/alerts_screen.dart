@@ -13,6 +13,7 @@ import '../../../shared/models/lab_alert.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../../labs/data/lab_repository.dart';
 import '../data/alert_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class AlertsScreen extends ConsumerStatefulWidget {
   const AlertsScreen({super.key});
@@ -25,11 +26,14 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   AlertCategory? _category;
   AlertStatus? _status;
 
-  List<LabAlert> _filtered(List<LabAlert> alerts) {
+  List<LabAlert> _filtered(List<LabAlert> alerts, {required Set<String>? allowedLabIds, required bool isAdmin}) {
     return alerts.where((alert) {
       final matchesCategory = _category == null || alert.category == _category;
       final matchesStatus = _status == null || alert.status == _status;
-      return matchesCategory && matchesStatus;
+      final matchesLab = isAdmin || allowedLabIds == null
+          ? true
+          : (alert.labId.isEmpty || allowedLabIds.contains(alert.labId));
+      return matchesCategory && matchesStatus && matchesLab;
     }).toList(growable: false);
   }
 
@@ -65,7 +69,10 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   Widget build(BuildContext context) {
     final alertsAsync = ref.watch(alertsProvider);
     final user = ref.watch(currentUserProvider).valueOrNull;
-    final canManage = user != null && (user.isAdmin || user.isStaff);
+    final isAdmin = user?.isAdmin == true;
+    final canAcknowledge = user != null && (user.isAdmin || user.isStaff || user.isInstructor);
+    final canResolve = user != null && (user.isAdmin || user.isStaff);
+    final allowedLabIds = isAdmin ? null : user?.assignedLabIds.toSet();
     final labs = ref.watch(labsByIdProvider);
 
     return Scaffold(
@@ -75,7 +82,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
           IconButton(
             tooltip: 'Notifications',
             onPressed: () => context.go('/notifications'),
-            icon: const Icon(Icons.notifications_outlined),
+            icon: const Icon(AppIcons.notification),
           ),
         ],
       ),
@@ -92,7 +99,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
           );
         },
         data: (alerts) {
-          final filtered = _filtered(alerts);
+          final filtered = _filtered(alerts, allowedLabIds: allowedLabIds, isAdmin: isAdmin);
           final open = alerts.where((alert) => alert.status.isOpen).length;
           final resolved =
               alerts.where((alert) => alert.status.isResolved).length;
@@ -116,19 +123,19 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                       StatTile(
                         label: 'Open',
                         value: open.toString(),
-                        icon: Icons.warning_amber_rounded,
+                        icon: AppIcons.severityWarning,
                         color: open == 0 ? AppColors.success : AppColors.critical,
                       ),
                       StatTile(
                         label: 'Total shown',
                         value: alerts.length.toString(),
-                        icon: Icons.notifications_active_outlined,
+                        icon: AppIcons.notificationActive,
                         color: AppColors.royal,
                       ),
                       StatTile(
                         label: 'Resolved',
                         value: resolved.toString(),
-                        icon: Icons.task_alt,
+                        icon: AppIcons.resolve,
                         color: AppColors.success,
                       ),
                       StatTile(
@@ -139,7 +146,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                                 !alert.status.isResolved)
                             .length
                             .toString(),
-                        icon: Icons.energy_savings_leaf_outlined,
+                        icon: AppIcons.categoryEnergy,
                         color: AppColors.warning,
                       ),
                     ],
@@ -151,7 +158,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                         'LabWatch open. A scheduled Cloud Function is recommended '
                         'for continuous monitoring. No alert is raised from '
                         'SAMPLE data.',
-                    icon: Icons.info_outline,
+                    icon: AppIcons.info,
                   ),
                   const SizedBox(height: 14),
                   _filters(alerts),
@@ -159,7 +166,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   if (filtered.isEmpty)
                     SectionCard(
                       child: EmptyState(
-                        icon: Icons.notifications_off_outlined,
+                        icon: AppIcons.noNotifications,
                         title: alerts.isEmpty
                             ? 'No alerts found'
                             : 'No alerts match',
@@ -176,9 +183,12 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                       _AlertCard(
                         alert: alert,
                         labName: alertLabLabel(alert, labs),
-                        canManage: canManage,
-                        onOpen: () => _showDetail(alert, labs, canManage),
-                        onAcknowledge: alert.status.isOpen && canManage
+                        canAcknowledge: canAcknowledge,
+                        canResolve: canResolve,
+                        isAdmin: isAdmin,
+                        allowedLabIds: allowedLabIds,
+                        onOpen: () => _showDetail(alert, labs, canAcknowledge: canAcknowledge, canResolve: canResolve, isAdmin: isAdmin, allowedLabIds: allowedLabIds),
+                        onAcknowledge: alert.status.isOpen && canAcknowledge && (isAdmin || alert.labId.isEmpty || (allowedLabIds?.contains(alert.labId) ?? false))
                             ? () => _run(
                                   () => ref
                                       .read(alertRepositoryProvider)
@@ -186,7 +196,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                                   success: 'Alert acknowledged.',
                                 )
                             : null,
-                        onResolve: canManage && !alert.status.isResolved
+                        onResolve: canResolve && !alert.status.isResolved && (isAdmin || alert.labId.isEmpty || (allowedLabIds?.contains(alert.labId) ?? false))
                             ? () => _run(
                                   () => ref
                                       .read(alertRepositoryProvider)
@@ -258,7 +268,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     );
   }
 
-  void _showDetail(LabAlert alert, Map<String, Lab> labs, bool canManage) {
+  void _showDetail(LabAlert alert, Map<String, Lab> labs, {required bool canAcknowledge, required bool canResolve, required bool isAdmin, required Set<String>? allowedLabIds}) {
     final user = ref.read(currentUserProvider).valueOrNull;
     showModalBottomSheet<void>(
       context: context,
@@ -309,7 +319,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   StatusPill(
                     label: alertLabLabel(alert, labs),
                     color: AppColors.royal,
-                    icon: Icons.science_outlined,
+                    icon: AppIcons.lab,
                   ),
               ],
             ),
@@ -328,8 +338,8 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
             const SizedBox(height: 16),
             Row(
               children: [
-                if (canManage && !alert.status.isResolved) ...[
-                  if (alert.status.isOpen)
+                if ((canAcknowledge || canResolve) && !alert.status.isResolved && (isAdmin || alert.labId.isEmpty || (allowedLabIds?.contains(alert.labId) ?? false))) ...[
+                  if (alert.status.isOpen && canAcknowledge)
                     OutlinedButton.icon(
                       onPressed: user == null
                           ? null
@@ -342,25 +352,26 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                                 success: 'Alert acknowledged.',
                               );
                             },
-                      icon: const Icon(Icons.visibility_outlined, size: 18),
+                      icon: const Icon(AppIcons.visibility, size: 18),
                       label: const Text('Acknowledge'),
                     ),
                   const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: user == null
-                        ? null
-                        : () {
-                            Navigator.of(sheetContext).pop();
-                            _run(
-                              () => ref
-                                  .read(alertRepositoryProvider)
-                                  .resolve(alert, user),
-                              success: 'Alert resolved.',
-                            );
-                          },
-                    icon: const Icon(Icons.task_alt, size: 18),
-                    label: const Text('Resolve'),
-                  ),
+                  if (canResolve)
+                    FilledButton.icon(
+                      onPressed: user == null
+                          ? null
+                          : () {
+                              Navigator.of(sheetContext).pop();
+                              _run(
+                                () => ref
+                                    .read(alertRepositoryProvider)
+                                    .resolve(alert, user),
+                                success: 'Alert resolved.',
+                              );
+                            },
+                      icon: const Icon(AppIcons.resolve, size: 18),
+                      label: const Text('Resolve'),
+                    ),
                 ],
                 if (alert.labId.isNotEmpty) ...[
                   const Spacer(),
@@ -385,7 +396,10 @@ class _AlertCard extends StatelessWidget {
   const _AlertCard({
     required this.alert,
     required this.labName,
-    required this.canManage,
+    required this.canAcknowledge,
+    required this.canResolve,
+    required this.isAdmin,
+    required this.allowedLabIds,
     required this.onOpen,
     this.onAcknowledge,
     this.onResolve,
@@ -393,7 +407,10 @@ class _AlertCard extends StatelessWidget {
 
   final LabAlert alert;
   final String labName;
-  final bool canManage;
+  final bool canAcknowledge;
+  final bool canResolve;
+  final bool isAdmin;
+  final Set<String>? allowedLabIds;
   final VoidCallback onOpen;
   final VoidCallback? onAcknowledge;
   final VoidCallback? onResolve;
@@ -460,7 +477,7 @@ class _AlertCard extends StatelessWidget {
                       ].join(' · '),
                       style: theme.textTheme.bodySmall,
                     ),
-                    if (canManage) ...[
+                    if (canAcknowledge || canResolve) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 4,

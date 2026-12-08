@@ -23,6 +23,7 @@ import '../../equipment/data/equipment_repository.dart';
 import '../../inspections/data/inspection_repository.dart';
 import '../../labs/data/lab_repository.dart';
 import '../../scheduling/data/reservation_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
@@ -64,14 +65,14 @@ class ReportsScreen extends ConsumerWidget {
                   'Historical telemetry and metered energy values are '
                   'unavailable in this build, so no consumption totals are '
                   'fabricated.',
-              icon: Icons.picture_as_pdf_outlined,
+              icon: AppIcons.pdf,
             ),
             const SizedBox(height: 14),
             _ReportCard(
               title: 'Laboratory usage',
               subtitle:
                   '${labs.length} laboratories · ${reservations.length} reservation record(s) visible',
-              icon: Icons.science_outlined,
+              icon: AppIcons.lab,
               color: AppColors.royal,
               preview: _UsagePreview(
                 labs: labs,
@@ -85,7 +86,7 @@ class ReportsScreen extends ConsumerWidget {
               title: 'Equipment conditions',
               subtitle:
                   '${equipment.length} items · ${equipment.where((item) => item.condition.isIssue).length} issue(s)',
-              icon: Icons.inventory_2_outlined,
+              icon: AppIcons.equipment,
               color: AppColors.warning,
               preview: _EquipmentPreview(equipment: equipment, labsById: labsById),
               onExport: () => _exportEquipment(context, equipment, labsById),
@@ -94,7 +95,7 @@ class ReportsScreen extends ConsumerWidget {
             _ReportCard(
               title: 'Equipment inspections',
               subtitle: '${inspections.length} inspection record(s) visible',
-              icon: Icons.fact_check_outlined,
+              icon: AppIcons.inspection,
               color: AppColors.success,
               preview: _InspectionPreview(inspections: inspections),
               onExport: () => _exportInspections(context, inspections),
@@ -104,7 +105,7 @@ class ReportsScreen extends ConsumerWidget {
               title: 'Alerts',
               subtitle:
                   '${alerts.length} alerts · ${alerts.where((alert) => !alert.status.isResolved).length} open',
-              icon: Icons.warning_amber_rounded,
+              icon: AppIcons.severityWarning,
               color: AppColors.critical,
               preview: _AlertPreview(alerts: alerts),
               onExport: () => _exportAlerts(context, alerts, labsById),
@@ -115,7 +116,7 @@ class ReportsScreen extends ConsumerWidget {
               subtitle: user?.isAdmin == true
                   ? '${activity.length} recent entries · all users'
                   : '${activity.length} recent entries · your account',
-              icon: Icons.history,
+              icon: AppIcons.history,
               color: AppColors.info,
               preview: _ActivityPreview(entries: activity),
               onExport: () => _exportActivity(context, activity, user),
@@ -125,7 +126,7 @@ class ReportsScreen extends ConsumerWidget {
               _ReportCard(
                 title: 'User accounts',
                 subtitle: '${users.length} registered account(s)',
-                icon: Icons.manage_accounts_outlined,
+                icon: AppIcons.userManagement,
                 color: AppColors.royal,
                 preview: _UsersPreview(users: users),
                 onExport: () => _exportUsers(context, users),
@@ -135,7 +136,7 @@ class ReportsScreen extends ConsumerWidget {
             const SectionCard(
               title: 'Energy consumption',
               child: EmptyState(
-                icon: Icons.energy_savings_leaf_outlined,
+                icon: AppIcons.categoryEnergy,
                 title: 'Not available',
                 message:
                     'No metered energy-consumption records are stored. '
@@ -458,7 +459,7 @@ class _ReportCard extends StatelessWidget {
               ),
               FilledButton.icon(
                 onPressed: onExport,
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                icon: const Icon(AppIcons.pdf, size: 18),
                 label: const Text('Export PDF'),
               ),
             ],

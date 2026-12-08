@@ -15,6 +15,7 @@ import '../../authentication/data/auth_repository.dart';
 import '../../equipment/data/equipment_repository.dart';
 import '../../labs/data/lab_repository.dart';
 import '../data/inspection_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class InspectionsScreen extends ConsumerWidget {
   const InspectionsScreen({this.labFilter, super.key});
@@ -39,7 +40,7 @@ class InspectionsScreen extends ConsumerWidget {
               onPressed: () => context.go(
                 '/inspections/new${labFilter == null ? '' : '?lab=$labFilter'}',
               ),
-              icon: const Icon(Icons.add_task, size: 18),
+              icon: const Icon(AppIcons.add, size: 18),
               label: const Text('New check'),
             ),
           ),
@@ -77,14 +78,14 @@ class InspectionsScreen extends ConsumerWidget {
                 if (filtered.isEmpty)
                   SectionCard(
                     child: EmptyState(
-                      icon: Icons.fact_check_outlined,
+                      icon: AppIcons.inspection,
                       title: 'No inspections yet',
                       message:
                           'Complete a before-use checklist at the start of a '
                           'session and an after-use checklist when finished.',
                       action: FilledButton.icon(
                         onPressed: () => context.go('/inspections/new'),
-                        icon: const Icon(Icons.add_task, size: 18),
+                        icon: const Icon(AppIcons.add, size: 18),
                         label: const Text('Start inspection'),
                       ),
                     ),
@@ -127,8 +128,8 @@ class _InspectionCard extends StatelessWidget {
               children: [
                 Icon(
                   inspection.type == InspectionType.before
-                      ? Icons.fact_check_outlined
-                      : Icons.done_all,
+                      ? AppIcons.inspection
+                      : AppIcons.doneAll,
                   color: problems == 0 ? AppColors.success : AppColors.critical,
                 ),
                 const SizedBox(width: 10),
@@ -272,7 +273,7 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
                     initialValue: _labId,
                     decoration: const InputDecoration(
                       labelText: 'Laboratory *',
-                      prefixIcon: Icon(Icons.science_outlined),
+                      prefixIcon: Icon(AppIcons.lab),
                     ),
                     items: [
                       for (final lab in labs)
@@ -299,12 +300,12 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
                       ButtonSegment(
                         value: InspectionType.before,
                         label: Text('Before use'),
-                        icon: Icon(Icons.fact_check_outlined),
+                        icon: Icon(AppIcons.inspection),
                       ),
                       ButtonSegment(
                         value: InspectionType.after,
                         label: Text('After use'),
-                        icon: Icon(Icons.done_all),
+                        icon: Icon(AppIcons.doneAll),
                       ),
                     ],
                     selected: {_type},
@@ -315,7 +316,7 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
                     const SizedBox(height: 10),
                     InfoBanner(
                       text: 'Linked to reservation ${widget.reservationId}.',
-                      icon: Icons.link,
+                      icon: AppIcons.link,
                     ),
                   ],
                 ],
@@ -325,7 +326,7 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
             if (_labId == null)
               const SectionCard(
                 child: EmptyState(
-                  icon: Icons.science_outlined,
+                  icon: AppIcons.lab,
                   title: 'Choose a laboratory',
                   message: 'Select a laboratory to load its equipment checklist.',
                 ),
@@ -333,7 +334,7 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
             else if (equipment.isEmpty)
               const SectionCard(
                 child: EmptyState(
-                  icon: Icons.inventory_2_outlined,
+                  icon: AppIcons.equipment,
                   title: 'No equipment to inspect',
                   message:
                       'Administrators or staff can add equipment for this '
@@ -378,7 +379,7 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
               InfoBanner(
                 text: _error!,
                 color: AppColors.critical,
-                icon: Icons.error_outline,
+                icon: AppIcons.error,
               ),
             ],
             const SizedBox(height: 16),
@@ -390,7 +391,7 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2.5),
                     )
-                  : const Icon(Icons.save_outlined, size: 18),
+                  : const Icon(AppIcons.save, size: 18),
               label: Text(_saving ? 'Saving…' : 'Save inspection'),
             ),
             const SizedBox(height: 12),
@@ -399,7 +400,7 @@ class _InspectionFormScreenState extends ConsumerState<InspectionFormScreen> {
                   'Problem items raise equipment alerts. Photo attachments '
                   'require Firebase Storage configuration and a supported '
                   'client flow.',
-              icon: Icons.info_outline,
+              icon: AppIcons.info,
             ),
           ],
         ),

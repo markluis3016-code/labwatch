@@ -7,6 +7,7 @@ import '../data/auth_flow_gate.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_validators.dart';
 import 'auth_widgets.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -19,7 +20,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
-  final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
@@ -29,7 +29,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   void dispose() {
     _name.dispose();
     _email.dispose();
-    _phone.dispose();
     _password.dispose();
     _confirm.dispose();
     super.dispose();
@@ -48,7 +47,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             fullName: _name.text,
             email: _email.text,
             password: _password.text,
-            phone: _phone.text,
           );
       // The router sends the new account to the verify-email screen.
     } on AppFailure catch (error) {
@@ -90,7 +88,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 decoration: const InputDecoration(
                   labelText: 'Full name',
-                  prefixIcon: Icon(Icons.person_outline),
+                  prefixIcon: Icon(AppIcons.account),
                 ),
                 validator: AuthValidators.fullName,
               ),
@@ -103,22 +101,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 decoration: const InputDecoration(
                   labelText: 'Email address',
-                  prefixIcon: Icon(Icons.mail_outline),
+                  prefixIcon: Icon(AppIcons.email),
                 ),
                 validator: AuthValidators.email,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                decoration: const InputDecoration(
-                  labelText: 'Contact number',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
-                validator: AuthValidators.phone,
               ),
               const SizedBox(height: 14),
               PasswordFormField(

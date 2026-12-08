@@ -8,6 +8,7 @@ import '../../../shared/errors/app_failure.dart';
 import '../../../shared/models/app_user.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../data/user_admin_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class UserManagementScreen extends ConsumerStatefulWidget {
   const UserManagementScreen({super.key});
@@ -320,12 +321,12 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
           onChanged: (value) => setState(() => _query = value),
           decoration: InputDecoration(
             hintText: 'Search by name or email',
-            prefixIcon: const Icon(Icons.search),
+            prefixIcon: const Icon(AppIcons.search),
             suffixIcon: _query.isEmpty
                 ? null
                 : IconButton(
                     tooltip: 'Clear search',
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () {
                       _search.clear();
                       setState(() => _query = '');
@@ -383,7 +384,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
         padding: const EdgeInsets.all(28),
         child: Column(
           children: [
-            const Icon(Icons.manage_search, size: 42),
+            const Icon(AppIcons.search, size: 42),
             const SizedBox(height: 10),
             Text(
               'No accounts match these filters.',
@@ -408,7 +409,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 44),
+            const Icon(AppIcons.cloudOff, size: 44),
             const SizedBox(height: 10),
             Text(
               'Could not load users.',
@@ -460,7 +461,7 @@ class _Stats extends StatelessWidget {
           child: _StatCard(
             label: 'Total',
             value: users.length.toString(),
-            icon: Icons.people_outline,
+            icon: AppIcons.people,
             color: AppColors.royal,
           ),
         ),
@@ -469,7 +470,7 @@ class _Stats extends StatelessWidget {
           child: _StatCard(
             label: 'Pending',
             value: pending.toString(),
-            icon: Icons.hourglass_top_rounded,
+            icon: AppIcons.reservationPending,
             color: AppColors.warning,
           ),
         ),
@@ -478,7 +479,7 @@ class _Stats extends StatelessWidget {
           child: _StatCard(
             label: 'Active',
             value: active.toString(),
-            icon: Icons.check_circle_outline,
+            icon: AppIcons.statusAvailable,
             color: AppColors.success,
           ),
         ),
@@ -617,16 +618,16 @@ class _UserCard extends StatelessWidget {
               runSpacing: 6,
               children: [
                 if (user.phone.isNotEmpty)
-                  _Meta(icon: Icons.phone_outlined, text: user.phone),
+                  _Meta(icon: AppIcons.phone, text: user.phone),
                 _Meta(
-                  icon: Icons.science_outlined,
+                  icon: AppIcons.lab,
                   text: user.assignedLabIds.isEmpty
                       ? 'No labs assigned'
                       : user.assignedLabIds.join(', '),
                 ),
                 if (user.createdAt != null)
                   _Meta(
-                    icon: Icons.calendar_today_outlined,
+                    icon: AppIcons.calendar,
                     text: DateFormat.yMMMd().format(user.createdAt!),
                   ),
               ],
@@ -671,12 +672,12 @@ class _UserCard extends StatelessWidget {
         children: [
           FilledButton.icon(
             onPressed: onApprove,
-            icon: const Icon(Icons.check, size: 18),
+            icon: const Icon(AppIcons.check, size: 18),
             label: const Text('Approve'),
           ),
           OutlinedButton.icon(
             onPressed: onReject,
-            icon: const Icon(Icons.close, size: 18),
+            icon: const Icon(AppIcons.close, size: 18),
             label: const Text('Reject'),
           ),
         ],
@@ -690,23 +691,23 @@ class _UserCard extends StatelessWidget {
         if (user.isActive)
           OutlinedButton.icon(
             onPressed: onDeactivate,
-            icon: const Icon(Icons.block_outlined, size: 18),
+            icon: const Icon(AppIcons.block, size: 18),
             label: const Text('Deactivate'),
           )
         else
           FilledButton.icon(
             onPressed: onActivate,
-            icon: const Icon(Icons.check, size: 18),
+            icon: const Icon(AppIcons.check, size: 18),
             label: const Text('Activate'),
           ),
         TextButton.icon(
           onPressed: onChangeRole,
-          icon: const Icon(Icons.badge_outlined, size: 18),
+          icon: const Icon(AppIcons.badge, size: 18),
           label: const Text('Change role'),
         ),
         TextButton.icon(
           onPressed: onEditLabs,
-          icon: const Icon(Icons.science_outlined, size: 18),
+          icon: const Icon(AppIcons.lab, size: 18),
           label: const Text('Labs'),
         ),
       ],

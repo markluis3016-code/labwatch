@@ -52,9 +52,9 @@ void main() {
 
       expect(find.text('Enter your full name.'), findsOneWidget);
       expect(find.text('Enter your email address.'), findsOneWidget);
-      expect(find.text('Enter your contact number.'), findsOneWidget);
       expect(find.text('Enter a password.'), findsOneWidget);
       expect(find.text('Confirm your password.'), findsOneWidget);
+      expect(find.text('Contact number'), findsNothing);
     },
   );
 }

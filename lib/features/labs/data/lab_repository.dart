@@ -105,20 +105,20 @@ final labsByIdProvider = Provider<Map<String, Lab>>((ref) {
   return {for (final lab in labs) lab.id: lab};
 });
 
-/// Labs the current user may monitor. Admins see all; staff see assigned labs
-/// (or all labs when no assignment exists yet); instructors see all because
-/// scheduling is institution-wide.
+/// Labs the current user may monitor/control in the UI.
+/// Admins see all labs. Staff and instructors see only assigned labs.
 final visibleLabsProvider = Provider<List<Lab>>((ref) {
   final user = ref.watch(currentUserProvider).valueOrNull;
   final labs = ref.watch(labsProvider).valueOrNull ?? const <Lab>[];
-  if (user == null) return const [];
+  if (user == null || !user.isActive) return const [];
   if (user.isAdmin) return labs;
-  if (user.isStaff && user.assignedLabIds.isNotEmpty) {
+  if (user.isStaff || user.isInstructor) {
+    if (user.assignedLabIds.isEmpty) return const <Lab>[];
     return labs
         .where((lab) => user.assignedLabIds.contains(lab.id))
         .toList(growable: false);
   }
-  return labs;
+  return const <Lab>[];
 });
 
 final controllableLabsProvider = Provider<List<Lab>>((ref) {
@@ -128,7 +128,7 @@ final controllableLabsProvider = Provider<List<Lab>>((ref) {
   final labs = ref.watch(labsProvider).valueOrNull ?? const <Lab>[];
   if (user.isAdmin) return labs;
   return labs
-      .where((lab) => user.assignedLabIds.contains(lab.id))
+      .where((lab) => user.canControlLab(lab.id))
       .toList(growable: false);
 });
 

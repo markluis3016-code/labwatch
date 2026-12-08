@@ -14,6 +14,7 @@ import '../../../shared/models/lab.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../../labs/data/lab_repository.dart';
 import '../data/equipment_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 enum _EquipmentFilter { all, attention, available }
 
@@ -106,7 +107,7 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton.icon(
                 onPressed: () => _openEditor(labs: labs),
-                icon: const Icon(Icons.add, size: 18),
+                icon: const Icon(AppIcons.add, size: 18),
                 label: const Text('Add item'),
               ),
             ),
@@ -154,25 +155,25 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
                     StatTile(
                       label: 'Serviceable',
                       value: available.toString(),
-                      icon: Icons.verified_outlined,
+                      icon: AppIcons.conditionGood,
                       color: AppColors.success,
                     ),
                     StatTile(
                       label: 'Needs repair',
                       value: repairs.toString(),
-                      icon: Icons.build_outlined,
+                      icon: AppIcons.statusMaintenance,
                       color: AppColors.warning,
                     ),
                     StatTile(
                       label: 'Damaged / missing',
                       value: issues.toString(),
-                      icon: Icons.report_problem_outlined,
+                      icon: AppIcons.reportProblem,
                       color: AppColors.critical,
                     ),
                     StatTile(
                       label: 'Total items',
                       value: items.length.toString(),
-                      icon: Icons.inventory_2_outlined,
+                      icon: AppIcons.equipment,
                       color: AppColors.royal,
                     ),
                   ],
@@ -183,7 +184,7 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
                 if (filtered.isEmpty)
                   SectionCard(
                     child: EmptyState(
-                      icon: Icons.inventory_2_outlined,
+                      icon: AppIcons.equipment,
                       title: items.isEmpty
                           ? 'No equipment records found'
                           : 'No equipment matches',
@@ -195,7 +196,7 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
                       action: items.isEmpty && canEdit
                           ? FilledButton.icon(
                               onPressed: () => _openEditor(labs: labs),
-                              icon: const Icon(Icons.add, size: 18),
+                              icon: const Icon(AppIcons.add, size: 18),
                               label: const Text('Add equipment'),
                             )
                           : null,
@@ -223,11 +224,11 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
                 onChanged: (value) => setState(() => _query = value),
                 decoration: InputDecoration(
                   hintText: 'Search equipment or asset ID',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(AppIcons.search),
                   suffixIcon: _query.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.close),
+                          icon: const Icon(AppIcons.close),
                           onPressed: () {
                             _search.clear();
                             setState(() => _query = '');
@@ -477,7 +478,7 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
                     Navigator.of(sheetContext).pop();
                     _reportProblem(item);
                   },
-                  icon: const Icon(Icons.report_problem_outlined, size: 18),
+                  icon: const Icon(AppIcons.reportProblem, size: 18),
                   label: const Text('Report problem'),
                 ),
                 if (canEdit)
@@ -490,7 +491,7 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
                         item: item,
                       );
                     },
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const Icon(AppIcons.edit, size: 18),
                     label: const Text('Edit'),
                   ),
                 TextButton(
@@ -584,19 +585,19 @@ class _EquipmentCard extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     onPressed: onOpen,
-                    icon: const Icon(Icons.info_outline, size: 17),
+                    icon: const Icon(AppIcons.info, size: 17),
                     label: const Text('Details'),
                   ),
                   TextButton.icon(
                     onPressed: onReport,
-                    icon: const Icon(Icons.report_problem_outlined, size: 17),
+                    icon: const Icon(AppIcons.reportProblem, size: 17),
                     label: const Text('Report'),
                   ),
                   if (canEdit && onEdit != null)
                     IconButton(
                       tooltip: 'Edit equipment',
                       onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      icon: const Icon(AppIcons.edit, size: 20),
                     ),
                 ],
               ),
@@ -704,7 +705,7 @@ class _EquipmentDialogState extends State<_EquipmentDialog> {
                   controller: _name,
                   decoration: const InputDecoration(
                     labelText: 'Equipment name *',
-                    prefixIcon: Icon(Icons.inventory_2_outlined),
+                    prefixIcon: Icon(AppIcons.equipment),
                   ),
                   validator: EquipmentValidator.name,
                 ),

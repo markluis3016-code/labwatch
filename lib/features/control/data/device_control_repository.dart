@@ -107,17 +107,15 @@ class DeviceControlRepository {
     required bool turnOn,
     required AppUser actor,
   }) async {
+    if (!actor.canControlLab(lab.id)) {
+      throw const AppFailure(
+        'You are not permitted to control this laboratory.',
+      );
+    }
     if (!lab.gatewayOnline) {
       throw const AppFailure(
         'No IoT gateway is connected to this laboratory, so commands cannot be '
         'executed. Ask an administrator to configure the gateway.',
-      );
-    }
-    final allowed =
-        actor.isAdmin || actor.assignedLabIds.contains(lab.id);
-    if (!allowed) {
-      throw const AppFailure(
-        'You are not assigned to this laboratory.',
       );
     }
 
@@ -136,10 +134,23 @@ class DeviceControlRepository {
       await _activity.log(
         'command_queued',
         labId: lab.id,
+        userName: actor.displayName.isNotEmpty ? actor.displayName : actor.email,
+        userRole: actor.role.name,
+        resource: device == CommandDevice.light ? 'lights' : 'aircon',
+        result: 'queued',
         details: '${device == CommandDevice.light ? 'Lights' : 'Air conditioning'} '
-            '${turnOn ? 'ON' : 'OFF'} requested',
+            '${turnOn ? 'ON' : 'OFF'} requested for ${lab.displayName}',
       );
     } catch (error) {
+      await _activity.log(
+        'command_failed',
+        labId: lab.id,
+        userName: actor.displayName.isNotEmpty ? actor.displayName : actor.email,
+        userRole: actor.role.name,
+        resource: device == CommandDevice.light ? 'lights' : 'aircon',
+        result: 'failed',
+        details: 'Failed to queue ${device.name} ${turnOn ? 'ON' : 'OFF'} for ${lab.displayName}',
+      );
       throw mapFirestoreError(
         error,
         fallback: 'Could not queue the device command.',

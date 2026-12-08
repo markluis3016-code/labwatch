@@ -10,6 +10,7 @@ import '../../../shared/errors/app_failure.dart';
 import '../../../shared/models/app_notification.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../data/notification_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -59,7 +60,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   );
                 }
               },
-              icon: const Icon(Icons.done_all, size: 18),
+              icon: const Icon(AppIcons.doneAll, size: 18),
               label: const Text('Mark all read'),
             ),
         ],
@@ -81,7 +82,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               text: 'This build includes an in-app notification centre. '
                   'External push notifications are not shown here unless '
                   'Firebase Cloud Messaging and a server sender are configured.',
-              icon: Icons.notifications_active_outlined,
+              icon: AppIcons.notificationActive,
             ),
             const SizedBox(height: 14),
             SectionCard(
@@ -120,7 +121,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             if (filtered.isEmpty)
               const SectionCard(
                 child: EmptyState(
-                  icon: Icons.notifications_none_outlined,
+                  icon: AppIcons.notification,
                   title: 'No notifications',
                   message:
                       'Active alerts and upcoming reservations will appear here.',
@@ -164,69 +165,112 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = item.severity.color;
+    final meta = [
+      if (item.labLabel.trim().isNotEmpty) item.labLabel.trim(),
+      item.category.label,
+      if (item.createdAt != null)
+        DateFormat.MMMd().add_jm().format(item.createdAt!),
+    ].join(' · ');
+
     return Card(
-      child: ListTile(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: onOpen,
-        leading: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            CircleAvatar(
-              backgroundColor: color.withValues(alpha: 0.12),
-              child: Icon(_icon(item.category), color: color),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            leading: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CircleAvatar(
+                  backgroundColor: color.withValues(alpha: 0.12),
+                  child: Icon(_icon(item.category), color: color),
+                ),
+                if (unread)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: AppColors.royal,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: theme.colorScheme.surface,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            if (unread)
-              Positioned(
-                right: -2,
-                top: -2,
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: AppColors.royal,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: theme.colorScheme.surface,
-                      width: 1.5,
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-        title: Text(
-          item.title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
+                const SizedBox(width: 8),
+                StatusPill(
+                  label: unread ? 'Unread' : 'Read',
+                  color: unread ? AppColors.royal : AppColors.lightMuted,
+                  dense: true,
+                ),
+              ],
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 4),
+                Text(item.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StatusPill(
+                      label: item.severity.label,
+                      color: item.severity.color,
+                      icon: item.severity.icon,
+                      dense: true,
+                    ),
+                    if (item.labLabel.trim().isNotEmpty)
+                      StatusPill(
+                        label: item.labLabel.trim(),
+                        color: AppColors.royal,
+                        icon: AppIcons.lab,
+                        dense: true,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(meta, style: theme.textTheme.bodySmall),
+              ],
+            ),
+            isThreeLine: true,
+            trailing: const Icon(AppIcons.chevronRight),
           ),
         ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(item.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Text(
-              [
-                item.category.label,
-                if (item.createdAt != null)
-                  DateFormat.MMMd().add_jm().format(item.createdAt!),
-              ].join(' · '),
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ),
-        isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }
 
   IconData _icon(NotificationCategory category) => switch (category) {
-        NotificationCategory.alerts => Icons.warning_amber_rounded,
-        NotificationCategory.energy => Icons.energy_savings_leaf_outlined,
-        NotificationCategory.reservations => Icons.event_available_outlined,
-        NotificationCategory.equipment => Icons.inventory_2_outlined,
-        NotificationCategory.account => Icons.manage_accounts_outlined,
-        NotificationCategory.system => Icons.settings_outlined,
+        NotificationCategory.alerts => AppIcons.severityWarning,
+        NotificationCategory.energy => AppIcons.categoryEnergy,
+        NotificationCategory.reservations => AppIcons.eventAvailable,
+        NotificationCategory.equipment => AppIcons.equipment,
+        NotificationCategory.account => AppIcons.userManagement,
+        NotificationCategory.system => AppIcons.settings,
       };
 }

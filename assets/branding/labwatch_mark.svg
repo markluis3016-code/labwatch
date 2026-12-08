@@ -1,14 +1,9 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="g" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#2563EB"/>
-      <stop offset="1" stop-color="#0B1F45"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#g)"/>
-  <path d="M26 16h12v4l-2 2v10l8.5 13.5A5 5 0 0 1 40.3 53H23.7a5 5 0 0 1-4.2-7.5L28 32V22l-2-2v-4z" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round"/>
-  <path d="M24 41h16" stroke="#93C5FD" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="32" cy="45.5" r="2.2" fill="#FFFFFF"/>
-  <path d="M46 18c2.5 2 2.5 6 0 8M50.5 14.5c4.5 4 4.5 11 0 15" stroke="#BFDBFE" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M18 23h4M18 27h3M18 31h4" stroke="#BFDBFE" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title">
+  <title id="title">LabWatch mark</title>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="#0B1F45"/>
+  <path d="M21 16.5H43V25.5V31.5L47.2 41.8C49.1 46.4 45.7 51.5 40.7 51.5H23.3C18.3 51.5 14.9 46.4 16.8 41.8L21 31.5V25.5V16.5Z" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21.8 16.5H42.2" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M23.8 38.5H40.2" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M45.2 19.2C47.3 21.3 47.3 24.7 45.2 26.8" stroke="#93C5FD" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M49 15.4C53 19.4 53 26.6 49 30.6" stroke="#93C5FD" stroke-width="2.8" stroke-linecap="round"/>
 </svg>

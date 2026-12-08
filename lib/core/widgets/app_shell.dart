@@ -162,15 +162,12 @@ class _AppShellState extends ConsumerState<AppShell> {
       return const [
         _dashboard,
         _labs,
-        _alerts,
         _schedule,
-        _equipment,
-        _inspections,
-        _activity,
-        _reports,
+        _alerts,
         _users,
+        _deviceMgmt,
+        _activity,
         _settings,
-        _notifications,
         _more,
       ];
     }
@@ -179,26 +176,20 @@ class _AppShellState extends ConsumerState<AppShell> {
         _dashboard,
         _labs,
         _schedule,
-        _equipment,
-        _inspections,
         _alerts,
-        _activity,
-        _reports,
-        _notifications,
         _more,
       ];
     }
-    final items = <_NavItem>[
-      _dashboard,
-      _labs,
-      _alerts,
-      _schedule,
-      _equipment,
-      _inspections,
-    ];
-    if (user?.mayControlDevices == true) items.add(_control);
-    items.addAll(const [_activity, _reports, _notifications, _more]);
-    return items;
+    if (user?.isStaff == true) {
+      return const [
+        _dashboard,
+        _labs,
+        _staffReservations,
+        _alerts,
+        _more,
+      ];
+    }
+    return const [_dashboard, _more];
   }
 
   static List<_NavSection> _sectionsFor(List<_NavItem> items) {
@@ -211,10 +202,8 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     final sectionDefs = <(String, List<String>)>[
       ('Overview', ['/dashboard']),
-      ('Operations', ['/labs', '/schedule', '/equipment', '/inspections', '/control']),
-      ('Monitoring', ['/alerts', '/notifications', '/activity']),
-      ('Insights', ['/reports']),
-      ('Administration', ['/admin/users', '/settings']),
+      ('Monitoring', ['/labs', '/schedule', '/alerts', '/activity']),
+      ('Management', ['/admin/users', '/control', '/settings']),
       ('Account', ['/more']),
     ];
 
@@ -641,21 +630,15 @@ const _alerts = _NavItem(
 );
 const _schedule = _NavItem(
   '/schedule',
-  Icons.calendar_month_outlined,
-  Icons.calendar_month_rounded,
-  'Schedule',
+  Icons.event_note_outlined,
+  Icons.event_note_rounded,
+  'Reservations',
 );
-const _equipment = _NavItem(
-  '/equipment',
-  Icons.inventory_2_outlined,
-  Icons.inventory_2_rounded,
-  'Equipment',
-);
-const _inspections = _NavItem(
-  '/inspections',
-  Icons.fact_check_outlined,
-  Icons.fact_check_rounded,
-  'Inspections',
+const _staffReservations = _NavItem(
+  '/schedule',
+  Icons.event_available_outlined,
+  Icons.event_available_rounded,
+  'Approved Reservations',
 );
 const _activity = _NavItem(
   '/activity',
@@ -663,35 +646,23 @@ const _activity = _NavItem(
   Icons.history_rounded,
   'Activity',
 );
-const _reports = _NavItem(
-  '/reports',
-  Icons.assessment_outlined,
-  Icons.assessment_rounded,
-  'Reports',
-);
 const _users = _NavItem(
   '/admin/users',
   Icons.manage_accounts_outlined,
   Icons.manage_accounts_rounded,
   'User management',
 );
+const _deviceMgmt = _NavItem(
+  '/control',
+  Icons.devices_other_outlined,
+  Icons.devices_other_rounded,
+  'IoT devices',
+);
 const _settings = _NavItem(
   '/settings',
   Icons.settings_outlined,
   Icons.settings_rounded,
-  'Settings',
-);
-const _notifications = _NavItem(
-  '/notifications',
-  Icons.notifications_none_outlined,
-  Icons.notifications_rounded,
-  'Notifications',
-);
-const _control = _NavItem(
-  '/control',
-  Icons.tune_outlined,
-  Icons.tune_rounded,
-  'Device control',
+  'System settings',
 );
 const _more = _NavItem(
   '/more',

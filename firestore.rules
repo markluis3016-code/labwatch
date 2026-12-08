@@ -19,16 +19,19 @@ service cloud.firestore {
     }
     function isAdmin() { return active() && me().get('role', '') == 'admin'; }
     function isStaff() { return active() && me().get('role', '') == 'staff'; }
+    function isInstructor() { return active() && me().get('role', '') == 'instructor'; }
+    function isStaffOrInstructor() { return isStaff() || isInstructor(); }
 
     function assignedLabs() { return me().get('assignedLabIds', []); }
+    function canAccessLab(labId) {
+      return isAdmin() || (isStaffOrInstructor() && labId in assignedLabs());
+    }
 
-    // Device control is scoped: admins may control any lab; staff need both
-    // the explicit grant AND the lab in their assignedLabIds.
+    // Device control is scoped: admins may control any lab; staff/instructors
+    // may control only laboratories assigned to them.
     function canControlLab(labId) {
       return isAdmin()
-        || (isStaff()
-            && me().get('canControlDevices', false) == true
-            && labId in assignedLabs());
+        || (isStaffOrInstructor() && labId in assignedLabs());
     }
 
     function untouched(fields) {
@@ -58,11 +61,12 @@ service cloud.firestore {
            'canControlDevices', 'createdAt'])
         && request.resource.data.keys().hasOnly(
           ['displayName', 'email', 'phone', 'role', 'status',
-           'canControlDevices', 'assignedLabIds', 'createdAt', 'updatedAt'])
+           'canControlDevices', 'assignedLabIds', 'emailVerified', 'createdAt', 'updatedAt'])
         && request.resource.data.get('email', '') == request.auth.token.get('email', '')
         && request.resource.data.get('role', '') == 'instructor'
         && request.resource.data.get('status', '') == 'pending'
         && request.resource.data.get('canControlDevices', false) == false
+        && request.resource.data.get('emailVerified', false) == false
         && request.resource.data.get('assignedLabIds', []) is list
         && request.resource.data.get('assignedLabIds', []).size() == 0
         && request.resource.data.displayName is string
@@ -105,6 +109,13 @@ service cloud.firestore {
             && request.resource.data.get('displayName', '').size() <= 100
             && request.resource.data.get('phone', '').size() <= 32
             && request.resource.data.get('photoUrl', '').size() <= 2048
+            && request.resource.data.get('updatedAt', request.time) == request.time)
+        || (signedIn()
+            && request.auth.uid == uid
+            && request.auth.token.get('email_verified', false) == true
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['emailVerified', 'updatedAt'])
+            && request.resource.data.get('emailVerified', false) == true
             && request.resource.data.get('updatedAt', request.time) == request.time);
 
       // Prefer disabling (status = 'disabled') over deleting; never delete
@@ -154,10 +165,14 @@ service cloud.firestore {
     }
 
     // ---- alerts ----
-    // Active users can create alerts (energy monitor, equipment reports,
-    // inspection issues). Acknowledge/resolve is limited to admin/staff.
+    // Admins can review all alerts. Staff/instructors can read alerts for their
+    // assigned labs (or lab-agnostic alerts). Alerts are append-only records.
     match /alerts/{id} {
-      allow read: if active();
+      allow read: if isAdmin()
+        || (active() && (
+          resource.data.get('labId', '') == ''
+          || resource.data.get('labId', '') in assignedLabs()
+        ));
       allow create: if active()
         && request.resource.data.keys().hasOnly([
              'category', 'severity', 'title', 'message', 'labId', 'status',
@@ -177,57 +192,79 @@ service cloud.firestore {
         && request.resource.data.get('sourceKey', '') is string
         && request.resource.data.get('sourceKey', '').size() <= 120
         && createdAtIsRequestTime();
-      allow update: if (isAdmin() || isStaff())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-             'status', 'acknowledgedBy', 'acknowledgedAt',
-             'resolvedBy', 'resolvedAt', 'updatedAt'
-           ])
-        && request.resource.data.status in ['acknowledged', 'resolved'];
+      // Staff/admin can acknowledge or resolve assigned/all alerts.
+      // Instructors can acknowledge relevant assigned alerts (not resolve).
+      allow update: if (
+          (isAdmin() || isStaff())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+               'status', 'acknowledgedBy', 'acknowledgedAt',
+               'resolvedBy', 'resolvedAt', 'updatedAt'
+             ])
+          && request.resource.data.status in ['acknowledged', 'resolved']
+        ) || (
+          isInstructor()
+          && (resource.data.get('labId', '') == '' || resource.data.get('labId', '') in assignedLabs())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+               'status', 'acknowledgedBy', 'acknowledgedAt', 'updatedAt'
+             ])
+          && request.resource.data.status == 'acknowledged'
+          && request.resource.data.acknowledgedBy == request.auth.uid
+        );
       allow delete: if false;
     }
 
     // ---- reservations ----
     // Read is global for active users so schedules are visible. Instructors
-    // create their own pending requests and may cancel them; admins/staff can
-    // approve, reject, cancel and complete.
+    // create their own pending requests and may cancel pending requests.
+    // Administrators review/approve/reject/complete reservations.
     match /reservations/{id} {
       allow read: if active();
       allow create: if active()
         && request.resource.data.instructorId == request.auth.uid
         && request.resource.data.keys().hasOnly([
-             'labId', 'labName', 'title', 'purpose', 'instructorId',
-             'instructorName', 'startAt', 'endAt', 'status',
-             'createdAt', 'updatedAt', 'decidedBy', 'decisionNote'
+             'reservationId', 'labId', 'laboratoryId', 'labName', 'laboratoryName',
+             'title', 'purpose', 'remarks', 'instructorId', 'instructorName',
+             'reservationDate', 'startAt', 'endAt', 'startTime', 'endTime',
+             'status', 'createdAt', 'updatedAt',
+             'reviewedBy', 'reviewerName', 'reviewedAt', 'rejectionReason',
+             'decidedBy', 'decisionNote'
            ])
-        && request.resource.data.labId is string
-        && request.resource.data.labName is string
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 3
-        && request.resource.data.title.size() <= 100
+        && request.resource.data.get('labId', '') is string
+        && request.resource.data.get('labName', '') is string
+        && request.resource.data.get('title', '') is string
+        && request.resource.data.get('title', '').size() >= 3
+        && request.resource.data.get('title', '').size() <= 100
         && request.resource.data.get('purpose', '') is string
         && request.resource.data.get('purpose', '').size() <= 500
+        && request.resource.data.get('remarks', '') is string
+        && request.resource.data.get('remarks', '').size() <= 500
         && request.resource.data.startAt is timestamp
         && request.resource.data.endAt is timestamp
         && request.resource.data.endAt > request.resource.data.startAt
         && (
-             request.resource.data.status == 'pending'
-          || ((isAdmin() || isStaff()) && request.resource.data.status == 'approved')
+             (isInstructor() && request.resource.data.status == 'pending')
+          || (isAdmin() && request.resource.data.status in ['pending', 'approved'])
         )
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
       allow update: if active() && (
-        // Owner may cancel their own booking.
+        // Owner may cancel their own pending booking.
         (resource.data.instructorId == request.auth.uid
+          && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
+          && untouched(['reservationId', 'labId', 'laboratoryId', 'labName', 'laboratoryName',
+                        'title', 'purpose', 'remarks', 'instructorId', 'instructorName',
+                        'reservationDate', 'startAt', 'endAt', 'startTime', 'endTime',
+                        'createdAt', 'reviewedBy', 'reviewerName', 'reviewedAt', 'rejectionReason']))
+        // Administrators manage approval lifecycle.
+        || (isAdmin()
           && resource.data.status in ['pending', 'approved']
-          && untouched(['labId', 'labName', 'title', 'purpose', 'instructorId',
-                        'instructorName', 'startAt', 'endAt', 'createdAt']))
-        // Admin/staff manage booking lifecycle.
-        || ((isAdmin() || isStaff())
           && request.resource.data.status in ['approved', 'rejected', 'cancelled', 'completed']
-          && untouched(['labId', 'labName', 'title', 'purpose', 'instructorId',
-                        'instructorName', 'startAt', 'endAt', 'createdAt']))
+          && untouched(['reservationId', 'labId', 'laboratoryId', 'labName', 'laboratoryName',
+                        'title', 'purpose', 'remarks', 'instructorId', 'instructorName',
+                        'reservationDate', 'startAt', 'endAt', 'startTime', 'endTime',
+                        'createdAt']))
       );
       allow delete: if false;
     }
@@ -256,6 +293,41 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // ---- targeted in-app notifications ----
+    match /notifications/{id} {
+      allow read: if active() && (
+        resource.data.get('recipientId', '') == request.auth.uid
+        || (isAdmin() && resource.data.get('recipientRole', '') == 'admin')
+        || isAdmin()
+      );
+      allow create: if active()
+        && request.resource.data.keys().hasOnly([
+             'recipientId', 'recipientRole', 'title', 'body', 'type', 'reservationId',
+             'labId', 'actorId', 'createdAt'
+           ])
+        && request.resource.data.get('recipientId', '') is string
+        && request.resource.data.get('recipientRole', '') is string
+        && request.resource.data.get('recipientId', '').size() <= 128
+        && request.resource.data.get('recipientRole', '').size() <= 20
+        && request.resource.data.get('title', '') is string
+        && request.resource.data.get('title', '').size() <= 160
+        && request.resource.data.get('body', '') is string
+        && request.resource.data.get('body', '').size() <= 600
+        && request.resource.data.get('type', '') is string
+        && request.resource.data.get('type', '').size() <= 60
+        && request.resource.data.get('reservationId', '') is string
+        && request.resource.data.get('labId', '') is string
+        && request.resource.data.get('actorId', '') is string
+        && request.resource.data.createdAt == request.time
+        && (
+          request.resource.data.get('recipientId', '') == request.auth.uid
+          || request.resource.data.get('recipientRole', '') == 'admin'
+          || request.resource.data.get('recipientRole', '') == 'staff'
+          || request.resource.data.get('recipientId', '').size() > 0
+        );
+      allow update, delete: if false;
+    }
+
     // ---- activity: append-only trail written by clients as themselves ----
     // NOTE: extend the action list when a new module starts writing activity.
     // Anything requiring tamper-proof auditing must be written server-side.
@@ -265,13 +337,13 @@ service cloud.firestore {
 
       allow create: if active()
         && request.resource.data.keys().hasOnly(
-             ['userId', 'action', 'labId', 'details', 'timestamp'])
+             ['userId', 'userName', 'userRole', 'action', 'labId', 'resource', 'result', 'details', 'timestamp'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.timestamp == request.time
         && request.resource.data.action in [
              'login', 'logout', 'profile_updated',
-             'user_approved', 'user_rejected', 'user_updated',
-             'command_queued',
+             'user_approved', 'user_rejected', 'user_updated', 'user_created',
+             'command_queued', 'command_failed',
              'reservation_created', 'reservation_approved',
              'reservation_rejected', 'reservation_cancelled',
              'reservation_completed',
@@ -286,10 +358,18 @@ service cloud.firestore {
         // Only administrators may claim an administrator audit action, so a
         // normal user cannot write a misleading approval entry.
         && (!(request.resource.data.action in
-               ['user_approved', 'user_rejected', 'user_updated'])
+               ['user_approved', 'user_rejected', 'user_updated', 'user_created'])
             || isAdmin())
         && request.resource.data.get('labId', '') is string
         && request.resource.data.get('labId', '').size() <= 128
+        && request.resource.data.get('userName', '') is string
+        && request.resource.data.get('userName', '').size() <= 120
+        && request.resource.data.get('userRole', '') is string
+        && request.resource.data.get('userRole', '').size() <= 30
+        && request.resource.data.get('resource', '') is string
+        && request.resource.data.get('resource', '').size() <= 120
+        && request.resource.data.get('result', '') is string
+        && request.resource.data.get('result', '').size() <= 60
         && request.resource.data.get('details', '') is string
         && request.resource.data.get('details', '').size() <= 500;
 

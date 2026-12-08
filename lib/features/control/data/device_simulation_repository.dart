@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _kSimStatesKey = 'labwatch_sim_device_states_v1';
 const _kSimHistoryKey = 'labwatch_sim_device_history_v1';
 
+/// Simulated IoT-controlled laboratory appliances.
 enum SimDeviceKind { light, ac }
 
 extension SimDeviceKindX on SimDeviceKind {
@@ -24,34 +25,125 @@ extension SimDeviceKindX on SimDeviceKind {
         SimDeviceKind.ac => 'Air conditioning',
       };
 
-  static SimDeviceKind parse(Object? value) => value == 'ac'
-      ? SimDeviceKind.ac
-      : SimDeviceKind.light;
+  /// Keys used for persisted simulation state and alert source keys.
+  String get storageKey => switch (this) {
+        SimDeviceKind.light => 'light',
+        SimDeviceKind.ac => 'ac',
+      };
+
+  static SimDeviceKind? tryParse(Object? value) {
+    final name = value is String ? value.trim() : '';
+    return switch (name) {
+      'light' || 'lights' => SimDeviceKind.light,
+      'ac' || 'air_conditioning' || 'airConditioning' => SimDeviceKind.ac,
+      _ => null,
+    };
+  }
+
+  static SimDeviceKind parse(Object? value) =>
+      tryParse(value) ?? SimDeviceKind.light;
 }
 
-class LabSimDeviceState {
-  const LabSimDeviceState({this.lightOn = false, this.acOn = false});
+/// State of a single simulated appliance in a laboratory.
+class SimApplianceState {
+  const SimApplianceState({this.isOn = false, this.turnedOnAt});
 
-  final bool lightOn;
-  final bool acOn;
+  final bool isOn;
 
-  bool isOn(SimDeviceKind device) =>
-      device == SimDeviceKind.light ? lightOn : acOn;
+  /// When the appliance was last switched ON (local/simulated time).
+  final DateTime? turnedOnAt;
 
-  LabSimDeviceState copyWith({bool? lightOn, bool? acOn}) => LabSimDeviceState(
-        lightOn: lightOn ?? this.lightOn,
-        acOn: acOn ?? this.acOn,
+  SimApplianceState copyWith({bool? isOn, DateTime? turnedOnAt}) =>
+      SimApplianceState(
+        isOn: isOn ?? this.isOn,
+        turnedOnAt: turnedOnAt,
       );
 
-  Map<String, dynamic> toJson() => {'lightOn': lightOn, 'acOn': acOn};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'isOn': isOn,
+        if (turnedOnAt != null) 'turnedOnAt': turnedOnAt!.toIso8601String(),
+      };
+
+  factory SimApplianceState.fromJson(Object? value) {
+    if (value is! Map) return const SimApplianceState();
+    final map = Map<String, dynamic>.from(value);
+    final isOn = map['isOn'] == true;
+    DateTime? turnedOnAt;
+    final raw = map['turnedOnAt'];
+    if (raw is String && raw.isNotEmpty) {
+      turnedOnAt = DateTime.tryParse(raw);
+    }
+    return SimApplianceState(isOn: isOn, turnedOnAt: isOn ? turnedOnAt : null);
+  }
+}
+
+/// Simulated appliance states for one laboratory.
+class LabSimDeviceState {
+  const LabSimDeviceState({this.appliances = const <SimDeviceKind, SimApplianceState>{}});
+
+  final Map<SimDeviceKind, SimApplianceState> appliances;
+
+  SimApplianceState appliance(SimDeviceKind device) =>
+      appliances[device] ?? const SimApplianceState();
+
+  bool isOn(SimDeviceKind device) => appliance(device).isOn;
+
+  DateTime? turnedOnAt(SimDeviceKind device) => appliance(device).turnedOnAt;
+
+  /// Backwards-compatible accessors used by existing UI code.
+  bool get lightOn => isOn(SimDeviceKind.light);
+  bool get acOn => isOn(SimDeviceKind.ac);
+
+  LabSimDeviceState copyWith({Map<SimDeviceKind, SimApplianceState>? appliances}) =>
+      LabSimDeviceState(appliances: appliances ?? this.appliances);
+
+  LabSimDeviceState withAppliance(SimDeviceKind device, SimApplianceState state) {
+    final next = Map<SimDeviceKind, SimApplianceState>.from(appliances);
+    next[device] = state;
+    return LabSimDeviceState(appliances: next);
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'appliances': <String, dynamic>{
+          for (final kind in simulatedAppliances)
+            if (appliances[kind] != null)
+              kind.storageKey: appliances[kind]!.toJson(),
+        },
+      };
 
   factory LabSimDeviceState.fromJson(Object? value) {
     if (value is! Map) return const LabSimDeviceState();
     final map = Map<String, dynamic>.from(value);
-    return LabSimDeviceState(
-      lightOn: map['lightOn'] == true,
-      acOn: map['acOn'] == true,
-    );
+
+    // New format.
+    final rawAppliances = map['appliances'];
+    if (rawAppliances is Map) {
+      final appliances = <SimDeviceKind, SimApplianceState>{};
+      for (final entry in rawAppliances.entries) {
+        final kind = SimDeviceKindX.tryParse(entry.key);
+        if (kind == null) continue; // Drop appliances outside lighting/AC.
+        appliances[kind] = SimApplianceState.fromJson(entry.value);
+      }
+      return LabSimDeviceState(appliances: appliances);
+    }
+
+    // Legacy format migration: {lightOn: bool, acOn: bool}
+    final appliances = <SimDeviceKind, SimApplianceState>{};
+    if (map.containsKey('lightOn')) {
+      final on = map['lightOn'] == true;
+      appliances[SimDeviceKind.light] = SimApplianceState(
+        isOn: on,
+        turnedOnAt: on ? DateTime.now() : null,
+      );
+    }
+    if (map.containsKey('acOn')) {
+      final on = map['acOn'] == true;
+      appliances[SimDeviceKind.ac] = SimApplianceState(
+        isOn: on,
+        turnedOnAt: on ? DateTime.now() : null,
+      );
+    }
+    return LabSimDeviceState(appliances: appliances);
   }
 }
 
@@ -89,8 +181,10 @@ class SimulatedDeviceActivity {
         'actorName': actorName,
       };
 
-  factory SimulatedDeviceActivity.fromJson(Object? value) {
+  static SimulatedDeviceActivity? tryFromJson(Object? value) {
     final map = value is Map ? Map<String, dynamic>.from(value) : const {};
+    final device = SimDeviceKindX.tryParse(map['device']);
+    if (device == null) return null; // Drop records for removed appliances.
     DateTime at;
     try {
       at = DateTime.parse(map['at'] as String? ?? '');
@@ -101,12 +195,26 @@ class SimulatedDeviceActivity {
       id: (map['id'] as String?) ?? '',
       labId: (map['labId'] as String?) ?? '',
       labName: (map['labName'] as String?) ?? '',
-      device: SimDeviceKindX.parse(map['device']),
+      device: device,
       turnedOn: map['turnedOn'] == true,
       at: at,
       actorUid: (map['actorUid'] as String?) ?? '',
       actorName: (map['actorName'] as String?) ?? '',
     );
+  }
+
+  factory SimulatedDeviceActivity.fromJson(Object? value) {
+    return tryFromJson(value) ??
+        SimulatedDeviceActivity(
+          id: '',
+          labId: '',
+          labName: '',
+          device: SimDeviceKind.light,
+          turnedOn: false,
+          at: DateTime.fromMillisecondsSinceEpoch(0),
+          actorUid: '',
+          actorName: '',
+        );
   }
 }
 
@@ -127,6 +235,17 @@ class SimulationControlState {
   List<SimulatedDeviceActivity> historyFor(String labId) => history
       .where((entry) => entry.labId == labId)
       .toList(growable: false);
+
+  /// Total number of simulated IoT appliances currently ON across laboratories.
+  int get totalAppliancesOn {
+    var count = 0;
+    for (final labState in statesByLab.values) {
+      for (final kind in simulatedAppliances) {
+        if (labState.isOn(kind)) count++;
+      }
+    }
+    return count;
+  }
 
   SimulationControlState copyWith({
     Map<String, LabSimDeviceState>? statesByLab,
@@ -170,7 +289,8 @@ class DeviceSimulationController
         final decoded = jsonDecode(historyRaw);
         if (decoded is List) {
           for (final item in decoded) {
-            history.add(SimulatedDeviceActivity.fromJson(item));
+            final entry = SimulatedDeviceActivity.tryFromJson(item);
+            if (entry != null) history.add(entry);
           }
         }
       }
@@ -216,17 +336,19 @@ class DeviceSimulationController
     final current = state.stateFor(labId);
     if (current.isOn(device) == turnOn) return false;
 
-    final updated = device == SimDeviceKind.light
-        ? current.copyWith(lightOn: turnOn)
-        : current.copyWith(acOn: turnOn);
+    final now = DateTime.now();
+    final updated = current.withAppliance(
+      device,
+      SimApplianceState(isOn: turnOn, turnedOnAt: turnOn ? now : null),
+    );
 
     final entry = SimulatedDeviceActivity(
-      id: '${DateTime.now().microsecondsSinceEpoch}_${labId}_${device.name}',
+      id: '${now.microsecondsSinceEpoch}_${labId}_${device.name}',
       labId: labId,
       labName: labName,
       device: device,
       turnedOn: turnOn,
-      at: DateTime.now(),
+      at: now,
       actorUid: actorUid,
       actorName: actorName,
     );
@@ -244,6 +366,12 @@ class DeviceSimulationController
     return true;
   }
 }
+
+/// IoT appliances managed in simulation mode (lighting and air conditioning only).
+const simulatedAppliances = <SimDeviceKind>[
+  SimDeviceKind.light,
+  SimDeviceKind.ac,
+];
 
 final deviceSimulationProvider =
     StateNotifierProvider<DeviceSimulationController, SimulationControlState>(

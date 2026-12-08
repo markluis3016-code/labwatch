@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/errors/app_failure.dart';
 import '../data/auth_repository.dart';
 import 'auth_widgets.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   const VerifyEmailScreen({super.key});
@@ -35,10 +36,13 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     final repository = ref.read(authRepositoryProvider);
     try {
       await repository.reloadCurrentUser();
+      final verified = repository.currentUser?.emailVerified ?? false;
+      if (verified) {
+        await repository.markEmailVerified();
+      }
       if (!mounted) return;
       ref.invalidate(firebaseUserProvider);
 
-      final verified = repository.currentUser?.emailVerified ?? false;
       if (!verified && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -120,7 +124,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.mark_email_unread_outlined,
+                AppIcons.email,
                 size: 34,
                 color: scheme.onSecondaryContainer,
               ),

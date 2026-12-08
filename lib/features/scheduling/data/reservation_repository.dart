@@ -8,12 +8,14 @@ import '../../../shared/models/lab.dart';
 import '../../../shared/models/reservation.dart';
 import '../../activity/data/activity_repository.dart';
 import '../../authentication/data/auth_repository.dart';
+import '../../notifications/data/notification_repository.dart';
 
 class ReservationRepository {
-  ReservationRepository(this._db, this._activity);
+  ReservationRepository(this._db, this._activity, this._notifications);
 
   final FirebaseFirestore _db;
   final ActivityRepository _activity;
+  final NotificationRepository _notifications;
 
   CollectionReference<Map<String, dynamic>> get _reservations =>
       _db.collection('reservations');
@@ -34,6 +36,14 @@ class ReservationRepository {
           .map((snapshot) =>
               snapshot.docs.map(Reservation.fromDoc).toList(growable: false));
 
+  Stream<List<Reservation>> watchApproved({int limit = 300}) => _reservations
+      .where('status', isEqualTo: ReservationStatus.approved.name)
+      .orderBy('startAt', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map((snapshot) =>
+          snapshot.docs.map(Reservation.fromDoc).toList(growable: false));
+
   Future<Reservation> create({
     required Lab lab,
     required AppUser actor,
@@ -41,7 +51,12 @@ class ReservationRepository {
     required DateTime end,
     required String title,
     required String purpose,
+    String remarks = '',
   }) async {
+    if (!actor.isInstructor && !actor.isAdmin) {
+      throw const AppFailure('Only instructors or administrators can submit laboratory reservations.');
+    }
+
     final now = DateTime.now();
     final windowError = ReservationValidator.validateWindow(
       start: start,
@@ -53,8 +68,12 @@ class ReservationRepository {
       title: title,
       purpose: purpose,
       labId: lab.id,
+      remarks: remarks,
     );
     if (detailError != null) throw AppFailure(detailError);
+    if (remarks.trim().length > 500) {
+      throw const AppFailure('Keep remarks under 500 characters.');
+    }
     if (!lab.status.canBeReserved) {
       throw AppFailure(
         '${lab.displayName} is ${lab.status.label.toLowerCase()} and cannot be '
@@ -66,6 +85,7 @@ class ReservationRepository {
         ? ReservationStatus.pending
         : ReservationStatus.approved;
     final ref = _reservations.doc();
+    final actorName = actor.displayName.isEmpty ? actor.email : actor.displayName;
 
     try {
       final candidates = await _candidates(labId: lab.id, start: start, end: end);
@@ -84,21 +104,31 @@ class ReservationRepository {
           );
         }
         transaction.set(ref, <String, dynamic>{
+          'reservationId': ref.id,
           'labId': lab.id,
+          'laboratoryId': lab.id,
           'labName': lab.displayName,
+          'laboratoryName': lab.displayName,
           'title': title.trim(),
           'purpose': purpose.trim(),
+          'remarks': remarks.trim(),
           'instructorId': actor.uid,
-          'instructorName':
-              actor.displayName.isEmpty ? actor.email : actor.displayName,
+          'instructorName': actorName,
+          'reservationDate': Timestamp.fromDate(DateTime(start.year, start.month, start.day)),
           'startAt': Timestamp.fromDate(start),
           'endAt': Timestamp.fromDate(end),
+          'startTime': _timeLabel(start),
+          'endTime': _timeLabel(end),
           'status': status.name,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           if (status == ReservationStatus.approved) ...{
+            'reviewedBy': actor.uid,
+            'reviewerName': actorName,
+            'reviewedAt': FieldValue.serverTimestamp(),
             'decidedBy': actor.uid,
             'decisionNote': 'Created by ${actor.role.label.toLowerCase()}.',
+            'rejectionReason': '',
           },
         });
       });
@@ -112,8 +142,23 @@ class ReservationRepository {
     await _activity.log(
       'reservation_created',
       labId: lab.id,
+      userName: actorName,
+      userRole: actor.role.name,
+      resource: 'reservation',
+      result: 'success',
       details: '${lab.displayName}: ${_range(start, end)} (${status.label})',
     );
+
+    if (status == ReservationStatus.pending) {
+      await _notifications.notifyAdmins(
+        title: 'New reservation request',
+        body: 'New laboratory reservation request from $actorName for ${lab.displayName}.',
+        type: 'reservation_pending',
+        reservationId: ref.id,
+        labId: lab.id,
+        actorId: actor.uid,
+      );
+    }
 
     return Reservation(
       id: ref.id,
@@ -121,19 +166,26 @@ class ReservationRepository {
       labName: lab.displayName,
       title: title.trim(),
       instructorId: actor.uid,
-      instructorName:
-          actor.displayName.isEmpty ? actor.email : actor.displayName,
+      instructorName: actorName,
       startAt: start,
       endAt: end,
       status: status,
       purpose: purpose.trim(),
+      remarks: remarks.trim(),
+      reviewerName: status == ReservationStatus.approved ? actorName : null,
+      reviewedBy: status == ReservationStatus.approved ? actor.uid : null,
+      decidedBy: status == ReservationStatus.approved ? actor.uid : null,
     );
   }
 
   Future<void> approve(Reservation reservation, AppUser actor) async {
+    if (!actor.isAdmin) {
+      throw const AppFailure('Only administrators can approve reservation requests.');
+    }
     if (reservation.status != ReservationStatus.pending) {
       throw const AppFailure('Only pending reservations can be approved.');
     }
+    final actorName = actor.displayName.isEmpty ? actor.email : actor.displayName;
     try {
       final candidates = await _candidates(
         labId: reservation.labId,
@@ -172,8 +224,12 @@ class ReservationRepository {
           _reservations.doc(reservation.id),
           <String, dynamic>{
             'status': ReservationStatus.approved.name,
+            'reviewedBy': actor.uid,
+            'reviewerName': actorName,
+            'reviewedAt': FieldValue.serverTimestamp(),
             'decidedBy': actor.uid,
             'decisionNote': '',
+            'rejectionReason': '',
             'updatedAt': FieldValue.serverTimestamp(),
           },
         );
@@ -187,8 +243,29 @@ class ReservationRepository {
     await _activity.log(
       'reservation_approved',
       labId: reservation.labId,
+      userName: actorName,
+      userRole: actor.role.name,
+      resource: 'reservation',
+      result: 'success',
       details:
           '${reservation.labName}: ${_range(reservation.startAt, reservation.endAt)}',
+    );
+    await _notifications.notifyUser(
+      userId: reservation.instructorId,
+      title: 'Reservation approved',
+      body: 'Your reservation for ${reservation.labName} has been approved.',
+      type: 'reservation_approved',
+      reservationId: reservation.id,
+      labId: reservation.labId,
+      actorId: actor.uid,
+    );
+    await _notifications.notifyAssignedStaff(
+      labId: reservation.labId,
+      title: 'Approved laboratory reservation',
+      body: '${reservation.labName} is reserved by ${reservation.instructorName} on ${_range(reservation.startAt, reservation.endAt)}.',
+      type: 'reservation_approved_staff',
+      reservationId: reservation.id,
+      actorId: actor.uid,
     );
   }
 
@@ -197,15 +274,30 @@ class ReservationRepository {
     AppUser actor, {
     String reason = '',
   }) async {
+    if (!actor.isAdmin) {
+      throw const AppFailure('Only administrators can reject reservation requests.');
+    }
     if (reservation.status != ReservationStatus.pending) {
       throw const AppFailure('Only pending reservations can be rejected.');
     }
+    final cleanReason = reason.trim();
+    if (cleanReason.isEmpty) {
+      throw const AppFailure('Please provide a reason when rejecting a reservation.');
+    }
+    if (cleanReason.length > 300) {
+      throw const AppFailure('Keep the rejection reason under 300 characters.');
+    }
+    final actorName = actor.displayName.isEmpty ? actor.email : actor.displayName;
     try {
       await _db.doc('reservations/${reservation.id}').update(
         <String, dynamic>{
           'status': ReservationStatus.rejected.name,
+          'reviewedBy': actor.uid,
+          'reviewerName': actorName,
+          'reviewedAt': FieldValue.serverTimestamp(),
           'decidedBy': actor.uid,
-          'decisionNote': reason.trim(),
+          'decisionNote': cleanReason,
+          'rejectionReason': cleanReason,
           'updatedAt': FieldValue.serverTimestamp(),
         },
       );
@@ -218,24 +310,46 @@ class ReservationRepository {
     await _activity.log(
       'reservation_rejected',
       labId: reservation.labId,
-      details: '${reservation.labName}: ${_range(reservation.startAt, reservation.endAt)}'
-          '${reason.trim().isEmpty ? '' : ' — ${reason.trim()}'}',
+      userName: actorName,
+      userRole: actor.role.name,
+      resource: 'reservation',
+      result: 'success',
+      details: '${reservation.labName}: ${_range(reservation.startAt, reservation.endAt)} — $cleanReason',
+    );
+    await _notifications.notifyUser(
+      userId: reservation.instructorId,
+      title: 'Reservation rejected',
+      body: 'Your reservation for ${reservation.labName} has been rejected. Reason: $cleanReason',
+      type: 'reservation_rejected',
+      reservationId: reservation.id,
+      labId: reservation.labId,
+      actorId: actor.uid,
     );
   }
 
   Future<void> cancel(Reservation reservation, AppUser actor) async {
     if (reservation.status == ReservationStatus.completed ||
-        reservation.status == ReservationStatus.cancelled) {
+        reservation.status == ReservationStatus.cancelled ||
+        reservation.status == ReservationStatus.rejected) {
       throw const AppFailure('This reservation can no longer be cancelled.');
     }
-    if (reservation.instructorId != actor.uid && !actor.isAdmin) {
-      throw const AppFailure('Only the owner can cancel this reservation.');
+    final isOwner = reservation.instructorId == actor.uid;
+    if (actor.isInstructor && !isOwner) {
+      throw const AppFailure('You can only cancel your own reservations.');
     }
+    if (actor.isInstructor && reservation.status != ReservationStatus.pending) {
+      throw const AppFailure('Instructors can cancel only pending reservation requests.');
+    }
+    if (!isOwner && !actor.isAdmin) {
+      throw const AppFailure('Only the owner or an administrator can cancel this reservation.');
+    }
+
+    final actorName = actor.displayName.isEmpty ? actor.email : actor.displayName;
     try {
       await _db.doc('reservations/${reservation.id}').update(
         <String, dynamic>{
           'status': ReservationStatus.cancelled.name,
-          'decisionNote': 'Cancelled by ${actor.displayName.isEmpty ? actor.email : actor.displayName}.',
+          'decisionNote': 'Cancelled by $actorName.',
           'updatedAt': FieldValue.serverTimestamp(),
         },
       );
@@ -248,18 +362,40 @@ class ReservationRepository {
     await _activity.log(
       'reservation_cancelled',
       labId: reservation.labId,
-      details: reservation.labName,
+      userName: actorName,
+      userRole: actor.role.name,
+      resource: 'reservation',
+      result: 'success',
+      details: '${reservation.labName} ${_range(reservation.startAt, reservation.endAt)}',
     );
+    if (actor.uid != reservation.instructorId) {
+      await _notifications.notifyUser(
+        userId: reservation.instructorId,
+        title: 'Reservation cancelled',
+        body: 'Your reservation for ${reservation.labName} has been cancelled.',
+        type: 'reservation_cancelled',
+        reservationId: reservation.id,
+        labId: reservation.labId,
+        actorId: actor.uid,
+      );
+    }
   }
 
   Future<void> complete(Reservation reservation, AppUser actor) async {
+    if (!actor.isAdmin) {
+      throw const AppFailure('Only administrators can mark reservations as completed.');
+    }
     if (!reservation.status.blocksSlot) {
       throw const AppFailure('Only pending or approved reservations can be completed.');
     }
+    final actorName = actor.displayName.isEmpty ? actor.email : actor.displayName;
     try {
       await _db.doc('reservations/${reservation.id}').update(
         <String, dynamic>{
           'status': ReservationStatus.completed.name,
+          'reviewedBy': actor.uid,
+          'reviewerName': actorName,
+          'reviewedAt': FieldValue.serverTimestamp(),
           'decidedBy': actor.uid,
           'updatedAt': FieldValue.serverTimestamp(),
         },
@@ -273,13 +409,30 @@ class ReservationRepository {
     await _activity.log(
       'reservation_completed',
       labId: reservation.labId,
+      userName: actorName,
+      userRole: actor.role.name,
+      resource: 'reservation',
+      result: 'success',
       details: reservation.labName,
     );
   }
 
-  /// Candidate reservations whose start window can overlap the requested slot.
-  /// Queried outside the transaction because Firestore transactions only allow
-  /// document reads, not query reads.
+  Future<List<Reservation>> findOverlappingPending({
+    required String labId,
+    required DateTime start,
+    required DateTime end,
+    String? ignoreId,
+  }) async {
+    final candidates = await _candidates(labId: labId, start: start, end: end);
+    return candidates
+        .map(Reservation.fromDoc)
+        .where((r) =>
+            r.status == ReservationStatus.pending &&
+            (ignoreId == null || r.id != ignoreId) &&
+            r.overlaps(start, end))
+        .toList(growable: false);
+  }
+
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _candidates({
     required String labId,
     required DateTime start,
@@ -298,8 +451,6 @@ class ReservationRepository {
     return snapshot.docs;
   }
 
-  /// Re-reads candidates inside the transaction so the overlap check is based
-  /// on current committed state.
   Future<Reservation?> _conflictInTransaction(
     Transaction transaction, {
     required List<QueryDocumentSnapshot<Map<String, dynamic>>> candidates,
@@ -323,6 +474,13 @@ class ReservationRepository {
     );
   }
 
+  static String _timeLabel(DateTime value) {
+    final hour = value.hour % 12 == 0 ? 12 : value.hour % 12;
+    final minute = value.minute.toString().padLeft(2, '0');
+    final suffix = value.hour >= 12 ? 'PM' : 'AM';
+    return '$hour:$minute $suffix';
+  }
+
   static String _range(DateTime start, DateTime end) {
     String two(int value) => value.toString().padLeft(2, '0');
     final sameDay = start.year == end.year &&
@@ -339,6 +497,7 @@ final reservationRepositoryProvider = Provider<ReservationRepository>(
   (ref) => ReservationRepository(
     FirebaseFirestore.instance,
     ref.watch(activityRepositoryProvider),
+    ref.watch(notificationRepositoryProvider),
   ),
 );
 
@@ -352,7 +511,10 @@ final myReservationsProvider = StreamProvider<List<Reservation>>((ref) {
   return ref.watch(reservationRepositoryProvider).watchMine(user.uid);
 });
 
-/// Pending + approved reservations still ahead, soonest first.
+final approvedReservationsProvider = StreamProvider<List<Reservation>>(
+  (ref) => ref.watch(reservationRepositoryProvider).watchApproved(),
+);
+
 final upcomingReservationsProvider = Provider<List<Reservation>>((ref) {
   final reservations =
       ref.watch(reservationsProvider).valueOrNull ?? const <Reservation>[];
@@ -373,13 +535,28 @@ final pendingReservationsProvider = Provider<List<Reservation>>((ref) {
       .toList(growable: false);
 });
 
-/// Reservations visible to the signed-in user: instructors only see their own
-/// on the schedule screen; staff and admins see the institution-wide calendar.
 final visibleReservationsProvider = Provider<List<Reservation>>((ref) {
   final user = ref.watch(currentUserProvider).valueOrNull;
   if (user == null) return const [];
-  if (user.isAdmin || user.isStaff) {
+  if (user.isAdmin) {
     return ref.watch(reservationsProvider).valueOrNull ?? const [];
   }
+  if (user.isStaff) {
+    final approved = ref.watch(approvedReservationsProvider).valueOrNull ?? const <Reservation>[];
+    final assigned = user.assignedLabIds.toSet();
+    if (assigned.isEmpty) return const [];
+    return approved.where((r) => assigned.contains(r.labId)).toList(growable: false);
+  }
   return ref.watch(myReservationsProvider).valueOrNull ?? const [];
+});
+
+final staffApprovedReservationsProvider = Provider<List<Reservation>>((ref) {
+  final user = ref.watch(currentUserProvider).valueOrNull;
+  final approved = ref.watch(approvedReservationsProvider).valueOrNull ?? const <Reservation>[];
+  if (user == null || !user.isStaff) return const [];
+  final assigned = user.assignedLabIds.toSet();
+  if (assigned.isEmpty) return const [];
+  final items = approved.where((r) => assigned.contains(r.labId)).toList(growable: false)
+    ..sort((a, b) => a.startAt.compareTo(b.startAt));
+  return items;
 });

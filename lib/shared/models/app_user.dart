@@ -54,6 +54,7 @@ class AppUser {
     this.phone = '',
     this.statusNote,
     this.createdAt,
+    this.emailVerified = true,
   });
 
   final String uid;
@@ -66,7 +67,7 @@ class AppUser {
   /// accounts are blocked instead of being silently treated as a valid role.
   final bool hasKnownRole;
 
-  /// Staff need this explicit grant; admins always have it.
+  /// Legacy staff grant flag. Effective control is role + lab assignment based.
   final bool canControlDevices;
   final List<String> assignedLabIds;
   final String phone;
@@ -75,15 +76,34 @@ class AppUser {
   final String? statusNote;
   final DateTime? createdAt;
 
+  /// Mirrors Firebase Auth verification for admin visibility. Missing field
+  /// defaults to true for backward compatibility with existing profiles.
+  final bool emailVerified;
+
   bool get isActive => status == AccountStatus.active;
   bool get isPending => status == AccountStatus.pending;
   bool get isAdmin => role == UserRole.admin;
   bool get isStaff => role == UserRole.staff;
   bool get isInstructor => role == UserRole.instructor;
 
+  /// Backward-compatible alias used by some existing UI/data paths.
+  String get fullName => displayName;
+
+  /// Admins can access/control all labs. Staff and instructors can control
+  /// only laboratories assigned to them (validated again by Firestore rules).
   bool get mayControlDevices =>
       isActive &&
-      (isAdmin || (isStaff && canControlDevices && assignedLabIds.isNotEmpty));
+      (isAdmin ||
+          ((isStaff || isInstructor) && assignedLabIds.isNotEmpty) ||
+          (isStaff && canControlDevices && assignedLabIds.isNotEmpty));
+
+  bool canAccessLab(String labId) {
+    if (!isActive) return false;
+    if (isAdmin) return true;
+    return assignedLabIds.contains(labId);
+  }
+
+  bool canControlLab(String labId) => mayControlDevices && canAccessLab(labId);
 
   String get initials {
     final parts = displayName
@@ -124,6 +144,7 @@ class AppUser {
       phone: _string(data['phone']),
       statusNote: note,
       createdAt: created is Timestamp ? created.toDate() : null,
+      emailVerified: data['emailVerified'] is bool ? data['emailVerified'] as bool : true,
     );
   }
 }

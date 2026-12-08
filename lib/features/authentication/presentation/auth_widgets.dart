@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/labwatch_logo.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 /// Shared shell for Login, Sign Up and Forgot Password so all auth screens
 /// keep the same branding, spacing and responsive width.
@@ -99,8 +100,8 @@ class _Brand extends StatelessWidget {
         Text(
           'LabWatch',
           style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
           ),
         ),
         const SizedBox(height: 2),
@@ -132,7 +133,7 @@ class AuthErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline, color: scheme.onErrorContainer),
+          Icon(AppIcons.error, color: scheme.onErrorContainer),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -163,7 +164,7 @@ class AuthSuccessBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle_outline, color: AppColors.success),
+          const Icon(AppIcons.statusAvailable, color: AppColors.success),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -194,7 +195,7 @@ class AuthInfoBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, color: scheme.onSecondaryContainer),
+          Icon(AppIcons.info, color: scheme.onSecondaryContainer),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -249,15 +250,15 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
       validator: widget.validator,
       decoration: InputDecoration(
         labelText: widget.label,
-        prefixIcon: const Icon(Icons.lock_outline),
+        prefixIcon: const Icon(AppIcons.lock),
         helperText: widget.helperText,
         helperMaxLines: 3,
         suffixIcon: IconButton(
           tooltip: _obscure ? 'Show password' : 'Hide password',
           icon: Icon(
             _obscure
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
+                ? AppIcons.visibility
+                : AppIcons.visibilityOff,
           ),
           onPressed: () => setState(() => _obscure = !_obscure),
         ),

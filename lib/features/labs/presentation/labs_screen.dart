@@ -12,6 +12,7 @@ import '../../authentication/data/auth_repository.dart';
 import '../../equipment/data/equipment_repository.dart';
 import '../data/lab_repository.dart';
 import 'lab_form.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 enum _LabSort { name, status, building }
 
@@ -74,6 +75,7 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider).valueOrNull;
     final labsAsync = ref.watch(labsProvider);
+    final visibleLabs = ref.watch(visibleLabsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -84,7 +86,7 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton.icon(
                 onPressed: () => showLabForm(context, ref),
-                icon: const Icon(Icons.add, size: 18),
+                icon: const Icon(AppIcons.add, size: 18),
                 label: const Text('Add lab'),
               ),
             ),
@@ -97,7 +99,8 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
           message: 'Check your connection and your account permissions.',
           onRetry: () => ref.invalidate(labsProvider),
         ),
-        data: (labs) {
+        data: (_) {
+          final labs = visibleLabs;
           final filtered = _filtered(labs);
           return SingleChildScrollView(
             child: PageBody(
@@ -106,22 +109,24 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
                 children: [
                   PageHeader(
                     title: 'Laboratory overview',
-                    subtitle:
-                        '${labs.length} laboratory record(s). Live occupancy '
-                        'appears on each laboratory page when sensors report.',
+                    subtitle: user?.isAdmin == true
+                        ? '${labs.length} laboratory record(s). Live occupancy appears on each laboratory page when sensors report.'
+                        : '${labs.length} assigned laboratory record(s). You can monitor and control only laboratories assigned to your account.',
                     breadcrumb: 'Monitoring',
                   ),
                   const SizedBox(height: 16),
                   _filters(labs),
                   const SizedBox(height: 16),
                   if (filtered.isEmpty)
-                    const SectionCard(
+                    SectionCard(
                       child: EmptyState(
-                        icon: Icons.science_outlined,
-                        title: 'No laboratories match',
-                        message:
-                            'Try a different search or status filter. '
-                            'Administrators can add laboratories from this page.',
+                        icon: AppIcons.lab,
+                        title: labs.isEmpty && user?.isAdmin != true
+                            ? 'No laboratories assigned'
+                            : 'No laboratories match',
+                        message: labs.isEmpty && user?.isAdmin != true
+                            ? 'Ask an administrator to assign a laboratory to your account.'
+                            : 'Try a different search or status filter. Administrators can add laboratories from this page.',
                       ),
                     )
                   else
@@ -152,11 +157,11 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
                 onChanged: (value) => setState(() => _query = value),
                 decoration: InputDecoration(
                   hintText: 'Search by name, number or building',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(AppIcons.search),
                   suffixIcon: _query.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.close),
+                          icon: const Icon(AppIcons.close),
                           tooltip: 'Clear search',
                           onPressed: () {
                             _search.clear();
@@ -355,16 +360,16 @@ class _LabCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   _Meta(
-                    icon: Icons.groups_outlined,
+                    icon: AppIcons.people,
                     text: lab.capacity > 0 ? '${lab.capacity} seats' : 'Capacity not set',
                   ),
                   _Meta(
-                    icon: Icons.inventory_2_outlined,
+                    icon: AppIcons.equipment,
                     text: '$equipmentCount item(s)',
                     color: issueCount > 0 ? AppColors.critical : null,
                   ),
                   _Meta(
-                    icon: lab.gatewayOnline ? Icons.sensors : Icons.sensors_off,
+                    icon: lab.gatewayOnline ? AppIcons.sensors : AppIcons.sensorsOff,
                     text: lab.gatewayOnline ? 'Gateway online' : 'Gateway offline',
                     color: lab.gatewayOnline
                         ? AppColors.success
@@ -380,14 +385,14 @@ class _LabCard extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     onPressed: onOpen,
-                    icon: const Icon(Icons.arrow_forward, size: 18),
+                    icon: const Icon(AppIcons.forward, size: 18),
                     label: const Text('Open'),
                   ),
                   if (canEdit)
                     IconButton(
                       tooltip: 'Edit laboratory',
                       onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined),
+                      icon: const Icon(AppIcons.edit),
                     ),
                 ],
               ),

@@ -103,7 +103,7 @@ class AuthRepository {
     required String fullName,
     required String email,
     required String password,
-    required String phone,
+    String phone = '',
   }) async {
     UserCredential? credential;
     try {
@@ -124,6 +124,7 @@ class AuthRepository {
         'role': UserRole.instructor.name,
         'status': AccountStatus.pending.name,
         'canControlDevices': false,
+        'emailVerified': false,
         'assignedLabIds': <String>[],
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -210,6 +211,21 @@ class AuthRepository {
       throw AuthFailure('Could not check your verification status. Try again.');
     }
     return _auth.currentUser;
+  }
+
+  /// Marks the Firestore profile as email-verified after Firebase Auth confirms it.
+  /// This prevents unverified accounts from appearing in admin user management.
+  Future<void> markEmailVerified() async {
+    final user = _auth.currentUser;
+    if (user == null || !user.emailVerified) return;
+    try {
+      await _db.doc('users/${user.uid}').update(<String, dynamic>{
+        'emailVerified': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Non-fatal: verification state is enforced by Firebase Auth/rules.
+    }
   }
 
   Future<void> updateOwnProfile({

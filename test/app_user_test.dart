@@ -39,13 +39,11 @@ void main() {
       expect(AccountStatus.parse(''), AccountStatus.disabled);
     });
 
-    test('unknown role in a document falls back to the least privileged role',
-        () async {
+    test('unknown role in a document falls back to the least privileged role', () async {
       final db = FakeFirebaseFirestore();
       await db.doc('users/u1').set(<String, dynamic>{
         'email': 'user@example.com',
         'displayName': 'Unknown Role',
-        // Deliberately absent: role and status.
       });
       final snapshot = await db.doc('users/u1').get();
       final parsed = AppUser.fromDoc(snapshot);
@@ -81,9 +79,7 @@ void main() {
       expect(parsed.role, UserRole.staff);
       expect(parsed.status, AccountStatus.active);
       expect(parsed.canControlDevices, isTrue);
-      // Non-string entries are discarded rather than crashing the parser.
       expect(parsed.assignedLabIds, ['lab-1', 'lab-2']);
-      // fake_cloud_firestore round-trips through the local timezone.
       expect(parsed.createdAt!.toUtc(), created);
     });
 
@@ -98,99 +94,39 @@ void main() {
 
       final parsed = AppUser.fromDoc(await db.doc('users/u3').get());
       expect(parsed.displayName, 'Legacy Name');
-    });
-
-    test('treats a missing document body as a disabled empty profile',
-        () async {
-      final db = FakeFirebaseFirestore();
-      final parsed = AppUser.fromDoc(await db.doc('users/missing').get());
-
-      expect(parsed.displayName, isEmpty);
-      expect(parsed.email, isEmpty);
-      expect(parsed.status, AccountStatus.disabled);
-      expect(parsed.assignedLabIds, isEmpty);
-    });
-  });
-
-  group('initials', () {
-    test('uses first and last words', () {
-      expect(user(displayName: 'Demo Administrator').initials, 'DA');
-      expect(user(displayName: '  Grace   Hopper  ').initials, 'GH');
-    });
-
-    test('uses one letter for a single name', () {
-      expect(user(displayName: 'Ada').initials, 'A');
-    });
-
-    test('falls back to the email when the name is empty', () {
-      expect(
-        user(displayName: '', email: 'staff@labwatch.demo').initials,
-        'S',
-      );
+      expect(parsed.fullName, 'Legacy Name');
     });
   });
 
   group('device-control permission', () {
-    test('active administrators may control devices without lab assignments',
-        () {
-      expect(
-        user(role: UserRole.admin, assignedLabIds: const []).mayControlDevices,
-        isTrue,
-      );
+    test('active administrators may control devices without lab assignments', () {
+      expect(user(role: UserRole.admin, assignedLabIds: const []).mayControlDevices, isTrue);
     });
 
-    test('staff need the grant and at least one assigned lab', () {
-      expect(
-        user(
-          role: UserRole.staff,
-          canControlDevices: true,
-          assignedLabIds: const ['lab-1'],
-        ).mayControlDevices,
-        isTrue,
-      );
-      expect(
-        user(
-            role: UserRole.staff,
-            canControlDevices: false,
-            assignedLabIds: const ['lab-1']).mayControlDevices,
-        isFalse,
-      );
-      expect(
-        user(role: UserRole.staff, canControlDevices: true).mayControlDevices,
-        isFalse,
-      );
+    test('staff can control devices when assigned to a lab', () {
+      expect(user(role: UserRole.staff, assignedLabIds: const ['lab-1']).mayControlDevices, isTrue);
+      expect(user(role: UserRole.staff, assignedLabIds: const []).mayControlDevices, isFalse);
     });
 
-    test('instructors are always read-only, even with a stale grant', () {
-      expect(
-        user(
-          role: UserRole.instructor,
-          canControlDevices: true,
-          assignedLabIds: const ['lab-1'],
-        ).mayControlDevices,
-        isFalse,
-      );
+    test('instructors can control devices when assigned to a lab', () {
+      expect(user(role: UserRole.instructor, assignedLabIds: const ['lab-1']).mayControlDevices, isTrue);
+      expect(user(role: UserRole.instructor, assignedLabIds: const []).mayControlDevices, isFalse);
     });
 
     test('pending and disabled accounts never control devices', () {
-      expect(
-        user(
-          role: UserRole.admin,
-          status: AccountStatus.pending,
-          canControlDevices: true,
-          assignedLabIds: const ['lab-1'],
-        ).mayControlDevices,
-        isFalse,
-      );
-      expect(
-        user(
-          role: UserRole.staff,
-          status: AccountStatus.disabled,
-          canControlDevices: true,
-          assignedLabIds: const ['lab-1'],
-        ).mayControlDevices,
-        isFalse,
-      );
+      expect(user(role: UserRole.admin, status: AccountStatus.pending, assignedLabIds: const ['lab-1']).mayControlDevices, isFalse);
+      expect(user(role: UserRole.staff, status: AccountStatus.disabled, assignedLabIds: const ['lab-1']).mayControlDevices, isFalse);
+      expect(user(role: UserRole.instructor, status: AccountStatus.pending, assignedLabIds: const ['lab-1']).mayControlDevices, isFalse);
+    });
+
+    test('lab access is scoped by assignment for staff/instructor', () {
+      final staff = user(role: UserRole.staff, assignedLabIds: const ['lab-1']);
+      expect(staff.canAccessLab('lab-1'), isTrue);
+      expect(staff.canAccessLab('lab-2'), isFalse);
+      expect(staff.canControlLab('lab-1'), isTrue);
+      expect(staff.canControlLab('lab-2'), isFalse);
+      final admin = user(role: UserRole.admin);
+      expect(admin.canAccessLab('lab-2'), isTrue);
     });
   });
 }

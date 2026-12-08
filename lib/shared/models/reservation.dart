@@ -42,8 +42,13 @@ class Reservation {
     required this.endAt,
     this.status = ReservationStatus.pending,
     this.purpose = '',
+    this.remarks = '',
     this.createdAt,
     this.updatedAt,
+    this.reviewedBy,
+    this.reviewerName,
+    this.reviewedAt,
+    this.rejectionReason = '',
     this.decidedBy,
     this.decisionNote,
   });
@@ -58,10 +63,24 @@ class Reservation {
   final DateTime endAt;
   final ReservationStatus status;
   final String purpose;
+  final String remarks;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final String? reviewedBy;
+  final String? reviewerName;
+  final DateTime? reviewedAt;
+  final String rejectionReason;
+  /// Legacy fields kept for backward compatibility with older records.
   final String? decidedBy;
   final String? decisionNote;
+
+  String get reservationId => id;
+  String get laboratoryId => labId;
+  String get laboratoryName => labName;
+  DateTime get reservationDate => DateTime(startAt.year, startAt.month, startAt.day);
+  String get reviewerId => reviewedBy ?? decidedBy ?? '';
+  String get reviewerDisplayName => reviewerName ?? decidedBy ?? '';
+  String get adminRemarks => rejectionReason.isNotEmpty ? rejectionReason : (decisionNote ?? '');
 
   Duration get duration => endAt.difference(startAt);
 
@@ -70,12 +89,24 @@ class Reservation {
 
   bool get isFinished => endAt.isBefore(DateTime.now());
 
+  bool get canCancelPending => status == ReservationStatus.pending;
+
+  bool conflictsWith(Reservation other) {
+    if (id == other.id || labId != other.labId) return false;
+    if (!status.blocksSlot || !other.status.blocksSlot) return false;
+    return overlaps(other.startAt, other.endAt);
+  }
+
   factory Reservation.fromDoc(
     DocumentSnapshot<Map<String, dynamic>> doc,
   ) {
     final data = doc.data() ?? const <String, dynamic>{};
     final start = _date(data['startAt']);
     final end = _date(data['endAt']);
+    final decisionNote = _string(data['decisionNote']);
+    final rejectionReason = _string(data['rejectionReason']).isNotEmpty
+        ? _string(data['rejectionReason'])
+        : decisionNote;
     return Reservation(
       id: doc.id,
       labId: _string(data['labId']),
@@ -89,10 +120,15 @@ class Reservation {
       endAt: end ?? DateTime.fromMillisecondsSinceEpoch(0),
       status: ReservationStatus.parse(data['status']),
       purpose: _string(data['purpose']),
+      remarks: _string(data['remarks']),
       createdAt: _date(data['createdAt']),
       updatedAt: _date(data['updatedAt']),
-      decidedBy: _string(data['decidedBy']),
-      decisionNote: _string(data['decisionNote']),
+      reviewedBy: _nullableString(data['reviewedBy']) ?? _nullableString(data['decidedBy']),
+      reviewerName: _nullableString(data['reviewerName']),
+      reviewedAt: _date(data['reviewedAt']),
+      rejectionReason: rejectionReason,
+      decidedBy: _nullableString(data['decidedBy']),
+      decisionNote: decisionNote.isEmpty ? null : decisionNote,
     );
   }
 }
@@ -136,12 +172,17 @@ class ReservationValidator {
     required String title,
     required String purpose,
     required String labId,
+    String remarks = '',
   }) {
     if (labId.trim().isEmpty) return 'Choose a laboratory.';
     if (title.trim().length < 3) return 'Give the reservation a short title.';
     if (title.trim().length > 100) return 'Keep the title under 100 characters.';
+    if (purpose.trim().isEmpty) return 'Enter the purpose of the reservation.';
     if (purpose.trim().length > 500) {
       return 'Keep the purpose under 500 characters.';
+    }
+    if (remarks.trim().length > 500) {
+      return 'Keep remarks under 500 characters.';
     }
     return null;
   }
@@ -170,3 +211,9 @@ DateTime? _date(Object? value) =>
     value is Timestamp ? value.toDate() : null;
 
 String _string(Object? value) => value is String ? value : '';
+
+String? _nullableString(Object? value) {
+  if (value is! String) return null;
+  final text = value.trim();
+  return text.isEmpty ? null : text;
+}

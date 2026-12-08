@@ -72,6 +72,21 @@ class LabDetailScreen extends ConsumerWidget {
               ),
             );
           }
+          if (user != null && !user.isAdmin && !user.canAccessLab(lab.id)) {
+            return PageBody(
+              child: SectionCard(
+                child: EmptyState(
+                  icon: Icons.lock_outline,
+                  title: 'Access not allowed',
+                  message: 'This laboratory is not assigned to your account.',
+                  action: FilledButton(
+                    onPressed: () => context.go('/labs'),
+                    child: const Text('Back to laboratories'),
+                  ),
+                ),
+              ),
+            );
+          }
           return PageBody(
             child: _content(context, ref, lab, user, demo),
           );
@@ -102,7 +117,7 @@ class LabDetailScreen extends ConsumerWidget {
       ..sort((a, b) => a.startAt.compareTo(b.startAt));
     final issues =
         equipment.where((item) => item.condition.isIssue).toList(growable: false);
-    final mayControl = user?.mayControlDevices ?? false;
+    final mayControl = user?.canControlLab(lab.id) ?? false;
 
     return ListView(
       children: [
@@ -120,17 +135,24 @@ class LabDetailScreen extends ConsumerWidget {
               color: lab.status.color,
               icon: lab.status.icon,
             ),
-            OutlinedButton.icon(
-              onPressed: () => context.go('/schedule?lab=${lab.id}'),
-              icon: const Icon(Icons.event_available_outlined, size: 18),
-              label: const Text('Reserve'),
-            ),
+            if (user?.isStaff != true)
+              OutlinedButton.icon(
+                onPressed: () => context.go('/schedule?lab=${lab.id}'),
+                icon: const Icon(Icons.event_available_outlined, size: 18),
+                label: Text(user?.isInstructor == true ? 'Request reservation' : 'Reserve'),
+              ),
+            if (user?.isStaff == true)
+              OutlinedButton.icon(
+                onPressed: () => context.go('/schedule?lab=${lab.id}'),
+                icon: const Icon(Icons.event_available_outlined, size: 18),
+                label: const Text('View reservations'),
+              ),
           ],
         ),
         const SizedBox(height: 16),
         _LiveCard(lab: lab, telemetry: telemetry, demo: demo),
         const SizedBox(height: 14),
-        _QuickActions(lab: lab, mayControl: mayControl),
+        _QuickActions(lab: lab, mayControl: mayControl, user: user),
         const SizedBox(height: 14),
         SectionCard(
           title: 'Laboratory details',
@@ -431,10 +453,11 @@ class _LiveCard extends StatelessWidget {
 }
 
 class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.lab, required this.mayControl});
+  const _QuickActions({required this.lab, required this.mayControl, required this.user});
 
   final Lab lab;
   final bool mayControl;
+  final AppUser? user;
 
   @override
   Widget build(BuildContext context) {
@@ -445,11 +468,18 @@ class _QuickActions extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          OutlinedButton.icon(
-            onPressed: () => context.go('/schedule?lab=${lab.id}'),
-            icon: const Icon(Icons.event_available_outlined, size: 18),
-            label: const Text('Reserve laboratory'),
-          ),
+          if (user?.isStaff != true)
+            OutlinedButton.icon(
+              onPressed: () => context.go('/schedule?lab=${lab.id}'),
+              icon: const Icon(Icons.event_available_outlined, size: 18),
+              label: Text(user?.isInstructor == true ? 'Request reservation' : 'Reserve laboratory'),
+            ),
+          if (user?.isStaff == true)
+            OutlinedButton.icon(
+              onPressed: () => context.go('/schedule?lab=${lab.id}'),
+              icon: const Icon(Icons.event_available_outlined, size: 18),
+              label: const Text('View approved reservations'),
+            ),
           OutlinedButton.icon(
             onPressed: () =>
                 context.go('/inspections/new?lab=${lab.id}&type=before'),

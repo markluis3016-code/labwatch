@@ -5,6 +5,7 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../../shared/errors/app_failure.dart';
 import '../../../shared/models/lab.dart';
 import '../data/lab_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 /// Admin-only laboratory editor. Returns true when the record was saved.
 Future<bool> showLabForm(
@@ -127,7 +128,7 @@ class _LabFormDialogState extends State<LabFormDialog> {
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     labelText: 'Laboratory name *',
-                    prefixIcon: Icon(Icons.science_outlined),
+                    prefixIcon: Icon(AppIcons.lab),
                   ),
                   validator: (value) {
                     final text = value?.trim() ?? '';
@@ -237,7 +238,7 @@ class _LabFormDialogState extends State<LabFormDialog> {
                 const InfoBanner(
                   text: 'Gateway status and live sensor readings are written by '
                       'the IoT backend, not by this form.',
-                  icon: Icons.sensors_outlined,
+                  icon: AppIcons.sensors,
                 ),
               ],
             ),

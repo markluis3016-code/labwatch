@@ -18,22 +18,38 @@ class ActivityRepository {
     String action, {
     String? labId,
     String? details,
+    String? resource,
+    String? result,
+    String? userName,
+    String? userRole,
   }) async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return;
+
+    String? clamp(String? v, int max) {
+      if (v == null) return null;
+      final t = v.trim();
+      if (t.isEmpty) return null;
+      return t.length > max ? t.substring(0, max) : t;
+    }
 
     final data = <String, dynamic>{
       'userId': uid,
       'action': action,
       'timestamp': FieldValue.serverTimestamp(),
     };
-    if (labId != null && labId.trim().isNotEmpty) {
-      data['labId'] = labId.trim();
-    }
-    if (details != null && details.trim().isNotEmpty) {
-      final text = details.trim();
-      data['details'] = text.length > 500 ? text.substring(0, 500) : text;
-    }
+    final lab = clamp(labId, 128);
+    final det = clamp(details, 500);
+    final res = clamp(resource, 120);
+    final rst = clamp(result, 60);
+    final nm = clamp(userName, 120);
+    final role = clamp(userRole, 30);
+    if (lab != null) data['labId'] = lab;
+    if (det != null) data['details'] = det;
+    if (res != null) data['resource'] = res;
+    if (rst != null) data['result'] = rst;
+    if (nm != null) data['userName'] = nm;
+    if (role != null) data['userRole'] = role;
 
     try {
       await _db.collection('activity').add(data);

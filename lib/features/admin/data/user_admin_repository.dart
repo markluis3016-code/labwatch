@@ -26,7 +26,10 @@ class UserAdminRepository {
 
   Stream<List<AppUser>> watchUsers() {
     return _db.collection('users').snapshots().map((snapshot) {
-      final users = snapshot.docs.map(AppUser.fromDoc).toList(growable: false);
+      final users = snapshot.docs
+          .map(AppUser.fromDoc)
+          .where((user) => user.emailVerified)
+          .toList(growable: false);
       return [...users]..sort((a, b) {
           final aName = a.displayName.isEmpty ? a.email : a.displayName;
           final bName = b.displayName.isEmpty ? b.email : b.displayName;

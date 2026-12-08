@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -20,7 +21,7 @@ class SplashScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Icon(
-                Icons.biotech_rounded,
+                AppIcons.lab,
                 size: 33,
                 color: scheme.onPrimary,
               ),
@@ -29,7 +30,7 @@ class SplashScreen extends StatelessWidget {
             Text(
               'LabWatch',
               style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 22),

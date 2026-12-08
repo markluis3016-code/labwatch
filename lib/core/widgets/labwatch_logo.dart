@@ -2,8 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Professional LabWatch mark: lab flask + monitoring signal.
-/// Drawn with theme-aware colors so it works on light and dark backgrounds.
+/// LabWatch brand mark: a clean laboratory flask with a monitoring signal.
+/// Drawn with theme-aware colors so it remains clear on light and dark
+/// surfaces and at small navigation sizes.
 class LabWatchMark extends StatelessWidget {
   const LabWatchMark({super.key, this.size = 40, this.rounded = true});
 
@@ -14,15 +15,17 @@ class LabWatchMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? scheme.primary : const Color(0xFF0B1F45);
-    final accent = isDark ? const Color(0xFFBFDBFE) : scheme.primary;
+    final background = isDark ? scheme.primary : const Color(0xFF0B1F45);
+    final foreground = isDark ? scheme.onPrimary : Colors.white;
+    final accent = isDark ? const Color(0xFFDBEAFE) : const Color(0xFF93C5FD);
+
     return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _MarkPainter(
-          background: bg,
-          foreground: Colors.white,
+          background: background,
+          foreground: foreground,
           accent: accent,
           rounded: rounded,
         ),
@@ -46,89 +49,95 @@ class _MarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(rounded ? s * 0.24 : s * 0.12),
+    final s = size.shortestSide;
+    final radius = Radius.circular(rounded ? s * 0.24 : s * 0.12);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & Size(s, s), radius),
+      Paint()..color = background,
     );
-    canvas.drawRRect(rrect, Paint()..color = background);
 
+    final strokeWidth = (s * 0.062).clamp(1.6, 4.0);
     final stroke = Paint()
       ..color = foreground
       ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.055
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    // Flask body
+    // Centered flask silhouette: simple, balanced, and recognizable at small sizes.
+    final left = s * 0.33;
+    final right = s * 0.67;
+    final neckTop = s * 0.24;
+    final neckBottom = s * 0.40;
+    final shoulderY = s * 0.50;
+    final baseY = s * 0.76;
+    final bottomRadius = s * 0.10;
+
     final flask = Path()
-      ..moveTo(s * 0.41, s * 0.22)
-      ..lineTo(s * 0.59, s * 0.22)
-      ..lineTo(s * 0.59, s * 0.30)
-      ..lineTo(s * 0.55, s * 0.34)
-      ..lineTo(s * 0.55, s * 0.47)
-      ..lineTo(s * 0.70, s * 0.70)
+      ..moveTo(left, neckTop)
+      ..lineTo(right, neckTop)
+      ..lineTo(right, neckBottom)
+      ..lineTo(right, shoulderY)
+      ..lineTo(s * 0.74, s * 0.66)
       ..arcToPoint(
-        Offset(s * 0.62, s * 0.80),
-        radius: Radius.circular(s * 0.09),
+        Offset(s * 0.62, baseY),
+        radius: Radius.circular(bottomRadius),
         clockwise: true,
       )
-      ..lineTo(s * 0.38, s * 0.80)
+      ..lineTo(s * 0.38, baseY)
       ..arcToPoint(
-        Offset(s * 0.30, s * 0.70),
-        radius: Radius.circular(s * 0.09),
+        Offset(s * 0.26, s * 0.66),
+        radius: Radius.circular(bottomRadius),
         clockwise: true,
       )
-      ..lineTo(s * 0.45, s * 0.47)
-      ..lineTo(s * 0.45, s * 0.34)
-      ..lineTo(s * 0.41, s * 0.30)
+      ..lineTo(left, shoulderY)
+      ..lineTo(left, neckBottom)
       ..close();
     canvas.drawPath(flask, stroke);
 
-    // Liquid line
+    // Neck opening detail for clarity without adding visual noise.
     canvas.drawLine(
-      Offset(s * 0.36, s * 0.62),
-      Offset(s * 0.64, s * 0.62),
-      Paint()
-        ..color = accent.withValues(alpha: 0.95)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = s * 0.045
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawCircle(
-      Offset(s * 0.50, s * 0.71),
-      s * 0.035,
-      Paint()..color = foreground,
+      Offset(left + strokeWidth * 0.15, neckTop),
+      Offset(right - strokeWidth * 0.15, neckTop),
+      stroke,
     );
 
-    // Monitoring signal arcs (top-right)
-    final signal = Paint()
-      ..color = accent.withValues(alpha: 0.95)
+    // Subtle liquid level indicating monitoring/sample state.
+    final levelPaint = Paint()
+      ..color = accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.038
+      ..strokeWidth = (s * 0.048).clamp(1.4, 3.0)
       ..strokeCap = StrokeCap.round;
-    final center = Offset(s * 0.72, s * 0.30);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: s * 0.07),
-      -math.pi / 3,
-      2 * math.pi / 3,
-      false,
-      signal,
+    canvas.drawLine(
+      Offset(s * 0.365, s * 0.60),
+      Offset(s * 0.635, s * 0.60),
+      levelPaint,
     );
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: s * 0.125),
-      -math.pi / 3,
-      2 * math.pi / 3,
-      false,
-      signal,
-    );
+
+    // Monitoring signal arcs: placed with clear spacing from the flask.
+    final signalPaint = Paint()
+      ..color = accent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (s * 0.042).clamp(1.3, 2.8)
+      ..strokeCap = StrokeCap.round;
+    final signalCenter = Offset(s * 0.72, s * 0.31);
+    for (final radius in [s * 0.075, s * 0.135]) {
+      canvas.drawArc(
+        Rect.fromCircle(center: signalCenter, radius: radius),
+        -math.pi / 2.6,
+        math.pi / 1.3,
+        false,
+        signalPaint,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(covariant _MarkPainter oldDelegate) =>
       oldDelegate.background != background ||
       oldDelegate.foreground != foreground ||
-      oldDelegate.accent != accent;
+      oldDelegate.accent != accent ||
+      oldDelegate.rounded != rounded;
 }
 
 /// Primary logo: mark + "LabWatch" wordmark.
@@ -149,11 +158,20 @@ class LabWatchLogo extends StatelessWidget {
     final theme = Theme.of(context);
     final mark = LabWatchMark(size: markSize);
     if (!showWordmark) return mark;
+
+    final titleStyle =
+        (compact ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)
+            ?.copyWith(
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.2,
+      height: 1.1,
+    );
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         mark,
-        SizedBox(width: compact ? 8 : 10),
+        SizedBox(width: compact ? 10 : 12),
         Flexible(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -163,18 +181,20 @@ class LabWatchLogo extends StatelessWidget {
                 'LabWatch',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: (compact
-                        ? theme.textTheme.titleMedium
-                        : theme.textTheme.titleLarge)
-                    ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                style: titleStyle,
               ),
-              if (!compact)
+              if (!compact) ...[
+                const SizedBox(height: 2),
                 Text(
                   'Laboratory monitoring',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    letterSpacing: 0.1,
+                  ),
                 ),
+              ],
             ],
           ),
         ),

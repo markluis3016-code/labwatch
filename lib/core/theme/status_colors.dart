@@ -4,6 +4,7 @@ import '../../shared/models/equipment.dart';
 import '../../shared/models/lab.dart';
 import '../../shared/models/lab_alert.dart';
 import '../../shared/models/reservation.dart';
+import '../widgets/app_icons.dart';
 import 'app_theme.dart';
 
 /// Central colour mapping so statuses look identical on every screen.
@@ -18,12 +19,12 @@ extension LabStatusColor on LabStatus {
       };
 
   IconData get icon => switch (this) {
-        LabStatus.available => Icons.check_circle_outline,
-        LabStatus.reserved => Icons.event_available_outlined,
-        LabStatus.occupied => Icons.sensors,
-        LabStatus.maintenance => Icons.build_outlined,
-        LabStatus.offline => Icons.power_off,
-        LabStatus.unknown => Icons.help_outline,
+        LabStatus.available => AppIcons.statusAvailable,
+        LabStatus.reserved => AppIcons.statusReserved,
+        LabStatus.occupied => AppIcons.statusOccupied,
+        LabStatus.maintenance => AppIcons.statusMaintenance,
+        LabStatus.offline => AppIcons.statusOffline,
+        LabStatus.unknown => AppIcons.statusUnknown,
       };
 }
 
@@ -37,11 +38,11 @@ extension EquipmentConditionColor on EquipmentCondition {
       };
 
   IconData get icon => switch (this) {
-        EquipmentCondition.good => Icons.verified_outlined,
-        EquipmentCondition.needsRepair => Icons.build_outlined,
-        EquipmentCondition.damaged => Icons.report_problem_outlined,
-        EquipmentCondition.missing => Icons.remove_circle_outline,
-        EquipmentCondition.unknown => Icons.help_outline,
+        EquipmentCondition.good => AppIcons.conditionGood,
+        EquipmentCondition.needsRepair => AppIcons.conditionNeedsRepair,
+        EquipmentCondition.damaged => AppIcons.conditionDamaged,
+        EquipmentCondition.missing => AppIcons.conditionMissing,
+        EquipmentCondition.unknown => AppIcons.statusUnknown,
       };
 }
 
@@ -55,11 +56,11 @@ extension ReservationStatusColor on ReservationStatus {
       };
 
   IconData get icon => switch (this) {
-        ReservationStatus.pending => Icons.hourglass_top_rounded,
-        ReservationStatus.approved => Icons.check_circle_outline,
-        ReservationStatus.rejected => Icons.cancel_outlined,
-        ReservationStatus.cancelled => Icons.block_outlined,
-        ReservationStatus.completed => Icons.done_all,
+        ReservationStatus.pending => AppIcons.reservationPending,
+        ReservationStatus.approved => AppIcons.reservationApproved,
+        ReservationStatus.rejected => AppIcons.reservationRejected,
+        ReservationStatus.cancelled => AppIcons.reservationCancelled,
+        ReservationStatus.completed => AppIcons.reservationCompleted,
       };
 }
 
@@ -71,19 +72,19 @@ extension AlertSeverityColor on AlertSeverity {
       };
 
   IconData get icon => switch (this) {
-        AlertSeverity.info => Icons.info_outline,
-        AlertSeverity.warning => Icons.warning_amber_rounded,
-        AlertSeverity.critical => Icons.report_gmailerrorred_outlined,
+        AlertSeverity.info => AppIcons.severityInfo,
+        AlertSeverity.warning => AppIcons.severityWarning,
+        AlertSeverity.critical => AppIcons.severityCritical,
       };
 }
 
 extension AlertCategoryIcon on AlertCategory {
   IconData get icon => switch (this) {
-        AlertCategory.energy => Icons.energy_savings_leaf_outlined,
-        AlertCategory.lab => Icons.science_outlined,
-        AlertCategory.equipment => Icons.inventory_2_outlined,
-        AlertCategory.reservation => Icons.event_available_outlined,
-        AlertCategory.account => Icons.manage_accounts_outlined,
-        AlertCategory.system => Icons.settings_outlined,
+        AlertCategory.energy => AppIcons.categoryEnergy,
+        AlertCategory.lab => AppIcons.categoryLab,
+        AlertCategory.equipment => AppIcons.categoryEquipment,
+        AlertCategory.reservation => AppIcons.categoryReservation,
+        AlertCategory.account => AppIcons.categoryAccount,
+        AlertCategory.system => AppIcons.categorySystem,
       };
 }

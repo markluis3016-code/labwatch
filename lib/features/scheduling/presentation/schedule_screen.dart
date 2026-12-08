@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/status_colors.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../shared/errors/app_failure.dart';
@@ -12,6 +13,7 @@ import '../../../shared/models/reservation.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../../labs/data/lab_repository.dart';
 import '../data/reservation_repository.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   const ScheduleScreen({this.preselectedLabId, super.key});
@@ -44,6 +46,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
   static DateTime _dayOf(DateTime value) =>
       DateTime(value.year, value.month, value.day);
+
+  static String _range(DateTime start, DateTime end) {
+    final date = DateFormat('yyyy-MM-dd').format(start);
+    final from = DateFormat('HH:mm').format(start);
+    final to = DateFormat('HH:mm').format(end);
+    return '$date $from–$to';
+  }
 
   Future<void> _run(
     Future<void> Function() action, {
@@ -78,12 +87,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final labs = ref.watch(labsProvider).valueOrNull ?? const <Lab>[];
     final reservations = ref.watch(visibleReservationsProvider);
     final labsById = ref.watch(labsByIdProvider);
+    final isAdmin = user?.isAdmin == true;
+    final isStaff = user?.isStaff == true;
+    final isInstructor = user?.isInstructor == true;
 
     final dayReservations = reservations
         .where((reservation) {
           final sameDay = _dayOf(reservation.startAt) == _selectedDay;
           final matchesLab = _labFilter == null || reservation.labId == _labFilter;
-          final visible = _showAllHistory || reservation.status.isUpcoming;
+          final visible = isStaff
+              ? reservation.status == ReservationStatus.approved
+              : (_showAllHistory || reservation.status.isUpcoming);
           return sameDay && matchesLab && visible;
         })
         .toList()
@@ -93,30 +107,39 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       for (var i = 0; i < 7; i++) _weekStart.add(Duration(days: i)),
     ];
 
+    final title = isAdmin
+        ? 'Reservation management'
+        : isStaff
+            ? 'Approved reservations'
+            : 'Reservations';
+    final subtitle = isAdmin
+        ? 'Review instructor requests, check conflicts, and approve or reject laboratory reservations.'
+        : isStaff
+            ? 'View approved laboratory reservations for your assigned laboratories. Staff cannot create or approve reservations.'
+            : 'Submit laboratory reservation requests and track approval status.';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Schedule'),
+        title: Text(title),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.icon(
-              onPressed: () => _openReservationForm(user, labs),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Reserve'),
+          if (isInstructor || isAdmin)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.icon(
+                onPressed: () => _openReservationForm(user, labs),
+                icon: const Icon(AppIcons.add, size: 18),
+                label: Text(isInstructor ? 'Request reservation' : 'Reserve'),
+              ),
             ),
-          ),
         ],
       ),
       body: PageBody(
         child: ListView(
           children: [
             PageHeader(
-              breadcrumb: 'Scheduling',
-              title: 'Laboratory calendar',
-              subtitle: user?.isInstructor == true
-                  ? 'Your reservations. New bookings are reviewed by staff.'
-                  : 'Institution-wide reservations. Non-overlapping time slots '
-                      'are enforced by a Firestore transaction.',
+              breadcrumb: isStaff ? 'Operations' : 'Scheduling',
+              title: isStaff ? 'Approved laboratory schedule' : 'Laboratory calendar',
+              subtitle: subtitle,
             ),
             const SizedBox(height: 16),
             SectionCard(
@@ -133,7 +156,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                           _selectedDay =
                               _selectedDay.subtract(const Duration(days: 7));
                         }),
-                        icon: const Icon(Icons.chevron_left),
+                        icon: const Icon(AppIcons.chevronLeft),
                       ),
                       Expanded(
                         child: Text(
@@ -150,7 +173,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                           _selectedDay =
                               _selectedDay.add(const Duration(days: 7));
                         }),
-                        icon: const Icon(Icons.chevron_right),
+                        icon: const Icon(AppIcons.chevronRight),
                       ),
                       TextButton(
                         onPressed: () => setState(() {
@@ -230,12 +253,19 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       ),
                     ),
                   ),
-                  FilterChip(
-                    label: const Text('Show past and cancelled'),
-                    selected: _showAllHistory,
-                    onSelected: (value) =>
-                        setState(() => _showAllHistory = value),
-                  ),
+                  if (!isStaff)
+                    FilterChip(
+                      label: const Text('Show past and cancelled'),
+                      selected: _showAllHistory,
+                      onSelected: (value) =>
+                          setState(() => _showAllHistory = value),
+                    ),
+                  if (isStaff)
+                    const StatusPill(
+                      label: 'Approved only',
+                      color: AppColors.success,
+                      dense: true,
+                    ),
                 ],
               ),
             ),
@@ -246,16 +276,20 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   '${dayReservations.length} reservation(s) shown · newest first',
               child: dayReservations.isEmpty
                   ? EmptyState(
-                      icon: Icons.event_available_outlined,
-                      title: 'Nothing scheduled',
-                      message: user?.isInstructor == true
-                          ? 'Reserve a laboratory to start a booking request.'
-                          : 'No reservations match this day and filter.',
-                      action: FilledButton.icon(
-                        onPressed: () => _openReservationForm(user, labs),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('New reservation'),
-                      ),
+                      icon: AppIcons.eventAvailable,
+                      title: isStaff ? 'No approved reservations' : 'Nothing scheduled',
+                      message: isStaff
+                          ? 'Approved reservations for your assigned laboratories will appear here.'
+                          : isInstructor
+                              ? 'Reserve a laboratory to start a booking request.'
+                              : 'No reservations match this day and filter.',
+                      action: isStaff
+                          ? null
+                          : FilledButton.icon(
+                              onPressed: () => _openReservationForm(user, labs),
+                              icon: const Icon(AppIcons.add, size: 18),
+                              label: Text(isInstructor ? 'New reservation request' : 'New reservation'),
+                            ),
                     )
                   : Column(
                       children: [
@@ -265,43 +299,38 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                             labName: labsById[reservation.labId]?.displayName ??
                                 reservation.labName,
                             user: user,
-                            onApprove: user != null && !user.isInstructor
-                                ? () => _run(
-                                      () => ref
-                                          .read(reservationRepositoryProvider)
-                                          .approve(reservation, user),
-                                      success: 'Reservation approved.',
-                                    )
+                            onApprove: isAdmin && reservation.status == ReservationStatus.pending
+                                ? () => _approve(reservation, user!)
                                 : null,
-                            onReject: user != null && !user.isInstructor
-                                ? () => _reject(reservation, user)
+                            onReject: isAdmin && reservation.status == ReservationStatus.pending
+                                ? () => _reject(reservation, user!)
                                 : null,
                             onCancel: _canCancel(reservation, user)
                                 ? () => _confirmCancel(reservation, user!)
                                 : null,
-                            onComplete: user != null &&
-                                    !user.isInstructor &&
-                                    reservation.status ==
-                                        ReservationStatus.approved &&
+                            onComplete: isAdmin &&
+                                    reservation.status == ReservationStatus.approved &&
                                     reservation.endAt.isBefore(DateTime.now())
                                 ? () => _run(
                                       () => ref
                                           .read(reservationRepositoryProvider)
-                                          .complete(reservation, user),
+                                          .complete(reservation, user!),
                                       success: 'Reservation completed.',
                                     )
                                 : null,
-                            onInspect: () => context.go(
-                              '/inspections/new?lab=${reservation.labId}'
-                              '&type=before&reservation=${reservation.id}',
-                            ),
+                            onInspect: !isStaff
+                                ? () => context.go(
+                                      '/inspections/new?lab=${reservation.labId}'
+                                      '&type=before&reservation=${reservation.id}',
+                                    )
+                                : null,
                           ),
                         const SizedBox(height: 6),
                         const InfoBanner(
                           text: 'Approved and pending bookings block the slot. '
                               'Rejected, cancelled and completed bookings release '
                               'it. Overlaps are checked again at approval time.',
-                          icon: Icons.lock_clock_outlined,
+                          icon: AppIcons.lock,
                         ),
                       ],
                     ),
@@ -319,22 +348,51 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         reservation.status == ReservationStatus.rejected) {
       return false;
     }
-    return reservation.instructorId == user.uid || user.isAdmin;
+    if (user.isAdmin) return true;
+    if (user.isInstructor && reservation.instructorId == user.uid) {
+      return reservation.status == ReservationStatus.pending;
+    }
+    return false;
   }
 
   Future<void> _confirmCancel(Reservation reservation, AppUser user) async {
     final ok = await confirmAction(
       context,
       title: 'Cancel reservation',
-      message: 'Cancel "${reservation.title}"? The slot becomes available to '
-          'others.',
-      confirmLabel: 'Cancel booking',
+      message: 'Cancel "${reservation.title}"? The slot becomes available to others.',
+      confirmLabel: 'Cancel reservation',
       destructive: true,
     );
     if (!ok) return;
     await _run(
       () => ref.read(reservationRepositoryProvider).cancel(reservation, user),
       success: 'Reservation cancelled.',
+    );
+  }
+
+  Future<void> _approve(Reservation reservation, AppUser user) async {
+    final repo = ref.read(reservationRepositoryProvider);
+    final overlaps = await repo.findOverlappingPending(
+      labId: reservation.labId,
+      start: reservation.startAt,
+      end: reservation.endAt,
+      ignoreId: reservation.id,
+    );
+    if (!mounted) return;
+    final warning = overlaps.isEmpty
+        ? ''
+        : '\n\nWarning: ${overlaps.length} other pending request(s) overlap this slot. Approving this request will still block the slot and conflicting requests should be rejected.';
+    final ok = await confirmAction(
+      context,
+      title: 'Approve reservation',
+      message:
+          'Approve ${reservation.instructorName} for ${reservation.labName} (${_range(reservation.startAt, reservation.endAt)})?$warning',
+      confirmLabel: 'Approve',
+    );
+    if (!ok) return;
+    await _run(
+      () => repo.approve(reservation, user),
+      success: 'Reservation approved.',
     );
   }
 
@@ -347,9 +405,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         content: TextField(
           controller: controller,
           maxLines: 3,
-          maxLength: 200,
+          maxLength: 300,
           decoration: const InputDecoration(
-            labelText: 'Reason (optional)',
+            labelText: 'Reason for rejection *',
+            hintText: 'Explain why the request was rejected',
           ),
         ),
         actions: [
@@ -366,6 +425,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     );
     controller.dispose();
     if (reason == null) return;
+    if (reason.trim().isEmpty) {
+      _error('Please provide a reason when rejecting a reservation.');
+      return;
+    }
     await _run(
       () => ref
           .read(reservationRepositoryProvider)
@@ -378,6 +441,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     if (user == null) return;
     if (labs.isEmpty) {
       _error('No laboratories exist yet. Ask an administrator to add one.');
+      return;
+    }
+    final reserveable = labs.where((lab) => lab.status.canBeReserved).toList();
+    if (reserveable.isEmpty) {
+      _error('No laboratories are available for reservation right now.');
       return;
     }
     final result = await showDialog<_ReservationDraft>(
@@ -398,6 +466,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             end: result.end,
             title: result.title,
             purpose: result.purpose,
+            remarks: result.remarks,
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -578,14 +647,39 @@ class _ReservationTile extends StatelessWidget {
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
-                        if (reservation.decisionNote?.trim().isNotEmpty ==
-                            true) ...[
+                        if (reservation.remarks.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Remarks: ${reservation.remarks}',
+                            style: theme.textTheme.bodySmall,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        if (reservation.rejectionReason.trim().isNotEmpty &&
+                            reservation.status == ReservationStatus.rejected) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Reason: ${reservation.rejectionReason}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.critical,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ] else if (reservation.decisionNote?.trim().isNotEmpty == true) ...[
                           const SizedBox(height: 4),
                           Text(
                             reservation.decisionNote!,
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontStyle: FontStyle.italic,
                             ),
+                          ),
+                        ],
+                        if (reservation.reviewerName?.trim().isNotEmpty == true) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Reviewed by ${reservation.reviewerName}',
+                            style: theme.textTheme.bodySmall,
                           ),
                         ],
                       ],
@@ -613,32 +707,32 @@ class _ReservationTile extends StatelessWidget {
                     if (onApprove != null)
                       FilledButton.icon(
                         onPressed: onApprove,
-                        icon: const Icon(Icons.check, size: 17),
+                        icon: const Icon(AppIcons.check, size: 17),
                         label: const Text('Approve'),
                       ),
                     if (onReject != null)
                       OutlinedButton.icon(
                         onPressed: onReject,
-                        icon: const Icon(Icons.close, size: 17),
+                        icon: const Icon(AppIcons.close, size: 17),
                         label: const Text('Reject'),
                       ),
                     if (onCancel != null)
                       TextButton.icon(
                         onPressed: onCancel,
-                        icon: const Icon(Icons.event_busy_outlined, size: 17),
+                        icon: const Icon(AppIcons.eventBusy, size: 17),
                         label: const Text('Cancel'),
                       ),
                     if (onComplete != null)
                       TextButton.icon(
                         onPressed: onComplete,
-                        icon: const Icon(Icons.done_all, size: 17),
+                        icon: const Icon(AppIcons.doneAll, size: 17),
                         label: const Text('Complete'),
                       ),
                     if (onInspect != null &&
                         reservation.status == ReservationStatus.approved)
                       TextButton.icon(
                         onPressed: onInspect,
-                        icon: const Icon(Icons.fact_check_outlined, size: 17),
+                        icon: const Icon(AppIcons.inspection, size: 17),
                         label: const Text('Inspect'),
                       ),
                   ],
@@ -659,6 +753,7 @@ class _ReservationDraft {
     required this.end,
     required this.title,
     required this.purpose,
+    required this.remarks,
   });
 
   final Lab lab;
@@ -666,6 +761,7 @@ class _ReservationDraft {
   final DateTime end;
   final String title;
   final String purpose;
+  final String remarks;
 }
 
 class _ReservationDialog extends StatefulWidget {
@@ -689,6 +785,7 @@ class _ReservationDialogState extends State<_ReservationDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _title;
   late final TextEditingController _purpose;
+  late final TextEditingController _remarks;
   late String _labId;
   late DateTime _day;
   TimeOfDay _start = const TimeOfDay(hour: 8, minute: 0);
@@ -700,6 +797,7 @@ class _ReservationDialogState extends State<_ReservationDialog> {
     super.initState();
     _title = TextEditingController();
     _purpose = TextEditingController();
+    _remarks = TextEditingController();
     _day = widget.initialDay;
     final available = widget.labs.where((lab) => lab.status.canBeReserved);
     final preferred = widget.preselectedLabId;
@@ -715,6 +813,7 @@ class _ReservationDialogState extends State<_ReservationDialog> {
   void dispose() {
     _title.dispose();
     _purpose.dispose();
+    _remarks.dispose();
     super.dispose();
   }
 
@@ -788,6 +887,7 @@ class _ReservationDialogState extends State<_ReservationDialog> {
         end: _endAt,
         title: _title.text,
         purpose: _purpose.text,
+        remarks: _remarks.text,
       ),
     );
   }
@@ -813,7 +913,7 @@ class _ReservationDialogState extends State<_ReservationDialog> {
                   initialValue: _labId.isEmpty ? null : _labId,
                   decoration: const InputDecoration(
                     labelText: 'Laboratory *',
-                    prefixIcon: Icon(Icons.science_outlined),
+                    prefixIcon: Icon(AppIcons.lab),
                   ),
                   items: [
                     for (final lab in reserveable)
@@ -854,17 +954,17 @@ class _ReservationDialogState extends State<_ReservationDialog> {
                   builder: (context, constraints) {
                     final date = OutlinedButton.icon(
                       onPressed: _pickDate,
-                      icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                      icon: const Icon(AppIcons.calendar, size: 18),
                       label: Text(DateFormat.yMMMd().format(_day)),
                     );
                     final start = OutlinedButton.icon(
                       onPressed: () => _pickTime(isStart: true),
-                      icon: const Icon(Icons.schedule, size: 18),
+                      icon: const Icon(AppIcons.time, size: 18),
                       label: Text('Start ${_start.format(context)}'),
                     );
                     final end = OutlinedButton.icon(
                       onPressed: () => _pickTime(isStart: false),
-                      icon: const Icon(Icons.schedule_outlined, size: 18),
+                      icon: const Icon(AppIcons.time, size: 18),
                       label: Text('End ${_end.format(context)}'),
                     );
                     if (constraints.maxWidth < 460) {
@@ -900,7 +1000,24 @@ class _ReservationDialogState extends State<_ReservationDialog> {
                   maxLines: 2,
                   maxLength: 500,
                   decoration: const InputDecoration(
-                    labelText: 'Purpose / class',
+                    labelText: 'Purpose of reservation *',
+                    hintText: 'e.g. Chemistry lab activity',
+                  ),
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+                    if (text.isEmpty) return 'Enter the purpose of the reservation.';
+                    if (text.length > 500) return 'Keep the purpose under 500 characters.';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _remarks,
+                  maxLines: 2,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: 'Additional remarks (optional)',
+                    hintText: 'Any setup notes or special requests',
                   ),
                 ),
                 if (_error != null) ...[
@@ -913,10 +1030,10 @@ class _ReservationDialogState extends State<_ReservationDialog> {
                 const SizedBox(height: 4),
                 InfoBanner(
                   text: widget.actor.isInstructor
-                      ? 'Your request will be pending until staff approve it.'
+                      ? 'Your request will be pending until an administrator approves or declines it.'
                       : 'Your ${widget.actor.role.label.toLowerCase()} account '
                           'creates this booking as approved.',
-                  icon: Icons.info_outline,
+                  icon: AppIcons.info,
                 ),
               ],
             ),

@@ -7,6 +7,7 @@ import '../data/auth_flow_gate.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_validators.dart';
 import 'auth_widgets.dart';
+import 'package:labwatch/core/widgets/app_icons.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -73,7 +74,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 decoration: const InputDecoration(
                   labelText: 'Email address',
-                  prefixIcon: Icon(Icons.mail_outline),
+                  prefixIcon: Icon(AppIcons.email),
                 ),
                 validator: AuthValidators.email,
               ),

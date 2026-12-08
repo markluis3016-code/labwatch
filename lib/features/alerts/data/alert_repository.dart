@@ -136,6 +136,61 @@ class AlertRepository {
     }
   }
 
+  /// Resolves an alert by its document id when it is still open/acknowledged.
+  /// Used by automated simulation monitors to clear warnings when conditions are
+  /// resolved (e.g. a simulated appliance is turned OFF).
+  Future<bool> resolveByIdIfActive({
+    required String alertId,
+    required String actorId,
+    String labId = '',
+    String details = '',
+  }) async {
+    final id = alertId.trim();
+    if (id.isEmpty) return false;
+    try {
+      final resolved = await _db.runTransaction<bool>((transaction) async {
+        final ref = _db.doc('alerts/$id');
+        final snapshot = await transaction.get(ref);
+        if (!snapshot.exists) return false;
+        final data = snapshot.data() ?? const <String, dynamic>{};
+        final status = AlertStatus.parse(data['status']);
+        if (status.isResolved) return false;
+        final updates = <String, dynamic>{
+          'status': AlertStatus.resolved.name,
+          'resolvedBy': actorId,
+          'resolvedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        final acknowledgedBy = data['acknowledgedBy'];
+        if (acknowledgedBy is! String || acknowledgedBy.trim().isEmpty) {
+          updates['acknowledgedBy'] = actorId;
+          updates['acknowledgedAt'] = FieldValue.serverTimestamp();
+        }
+        transaction.update(ref, updates);
+        return true;
+      });
+      if (resolved) {
+        await _activity.log(
+          'alert_resolved',
+          labId: labId.trim().isEmpty ? null : labId.trim(),
+          details: details.trim().isEmpty ? 'Alert resolved' : details.trim(),
+        );
+      }
+      return resolved;
+    } catch (error) {
+      // Automated resolution is best-effort and must not interrupt the UI.
+      return false;
+    }
+  }
+
+  /// Document id used by [raise] when a deterministic [sourceKey] is supplied.
+  static String deterministicId({
+    required AlertCategory category,
+    required String labId,
+    required String sourceKey,
+  }) =>
+      '${category.name}_${_sanitize(labId)}_${_sanitize(sourceKey)}';
+
   static String _sanitize(String value) =>
       value.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
 

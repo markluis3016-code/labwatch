@@ -189,6 +189,7 @@ async function upsertProfile(db, uid, account) {
       role: account.role,
       status: account.status,
       canControlDevices: account.canControlDevices,
+      emailVerified: true,
       assignedLabIds: account.assignedLabIds,
       // Clear a note left by a previous rejection so the demo account is not
       // shown as rejected while it is active.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/models/app_user.dart';
 import '../theme/app_theme.dart';
+import 'app_icons.dart';
 
 class RoleChip extends StatelessWidget {
   const RoleChip(this.role, {super.key});
@@ -15,7 +16,7 @@ class RoleChip extends StatelessWidget {
       UserRole.staff => AppColors.success,
       UserRole.instructor => AppColors.warning,
     };
-    return _Chip(label: role.label, color: color, icon: Icons.badge_outlined);
+    return _Chip(label: role.label, color: color, icon: AppIcons.badge);
   }
 }
 
@@ -27,9 +28,9 @@ class AccountStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, icon) = switch (status) {
-      AccountStatus.active => (AppColors.success, Icons.check_circle_outline),
-      AccountStatus.pending => (AppColors.warning, Icons.hourglass_top_rounded),
-      AccountStatus.disabled => (AppColors.critical, Icons.block_outlined),
+      AccountStatus.active => (AppColors.success, AppIcons.statusAvailable),
+      AccountStatus.pending => (AppColors.warning, AppIcons.reservationPending),
+      AccountStatus.disabled => (AppColors.critical, AppIcons.block),
     };
     return _Chip(label: status.label, color: color, icon: icon);
   }
@@ -60,8 +61,8 @@ class _Chip extends StatelessWidget {
             label,
             style: TextStyle(
               color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
