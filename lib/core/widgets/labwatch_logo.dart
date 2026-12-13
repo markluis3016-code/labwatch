@@ -140,7 +140,7 @@ class _MarkPainter extends CustomPainter {
       oldDelegate.rounded != rounded;
 }
 
-/// Primary logo: mark + "LabWatch" wordmark.
+/// Primary logo: mark + "Lab Watch" wordmark.
 class LabWatchLogo extends StatelessWidget {
   const LabWatchLogo({
     super.key,
@@ -178,7 +178,7 @@ class LabWatchLogo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'LabWatch',
+                'Lab Watch',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: titleStyle,

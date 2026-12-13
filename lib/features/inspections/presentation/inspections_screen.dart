@@ -30,22 +30,28 @@ class InspectionsScreen extends ConsumerWidget {
         : ref.watch(myInspectionsProvider);
     final labsById = ref.watch(labsByIdProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inspections'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.icon(
-              onPressed: () => context.go(
-                '/inspections/new${labFilter == null ? '' : '?lab=$labFilter'}',
-              ),
-              icon: const Icon(AppIcons.add, size: 18),
-              label: const Text('New check'),
-            ),
-          ),
-        ],
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+    final newCheckAction = FilledButton.icon(
+      onPressed: () => context.go(
+        '/inspections/new${labFilter == null ? '' : '?lab=$labFilter'}',
       ),
+      icon: const Icon(AppIcons.add, size: 18),
+      label: const Text('New check'),
+    );
+
+    return Scaffold(
+      appBar: shellHandlesChrome
+          ? null
+          : AppBar(
+              title: const Text('Inspections'),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: newCheckAction,
+                ),
+              ],
+            ),
+      floatingActionButton: shellHandlesChrome ? newCheckAction : null,
       body: inspectionsAsync.when(
         loading: () => const LoadingState(label: 'Loading inspections…'),
         error: (_, __) => ErrorState(
@@ -66,13 +72,11 @@ class InspectionsScreen extends ConsumerWidget {
             maxWidth: 1100,
             child: ListView(
               children: [
-                const PageHeader(
-                  breadcrumb: 'Operations',
-                  title: 'Before-use and after-use checks',
-                  subtitle:
-                      'Checklist records are kept for future reference. '
-                      'Changes from Good to Damaged or Missing create '
-                      'equipment alerts automatically.',
+                Text(
+                  'Checklist records are kept for future reference. Changes from Good to Damaged or Missing create equipment alerts automatically.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                 ),
                 const SizedBox(height: 16),
                 if (filtered.isEmpty)

@@ -11,6 +11,8 @@ service cloud.firestore {
     //
     // active() also requires a verified email. This is defence in depth: the
     // app router blocks unverified users, and the rules block them too.
+    // NOTE: rules read the ID token claim (email_verified). If a user verified
+    // but has a stale token, sign out/in (or token refresh) is required.
     function active() {
       return signedIn()
         && request.auth.token.get('email_verified', false) == true
@@ -223,7 +225,7 @@ service cloud.firestore {
         && request.resource.data.instructorId == request.auth.uid
         && request.resource.data.keys().hasOnly([
              'reservationId', 'labId', 'laboratoryId', 'labName', 'laboratoryName',
-             'title', 'purpose', 'remarks', 'instructorId', 'instructorName',
+             'title', 'subjectId', 'purpose', 'remarks', 'instructorId', 'instructorName',
              'reservationDate', 'startAt', 'endAt', 'startTime', 'endTime',
              'status', 'createdAt', 'updatedAt',
              'reviewedBy', 'reviewerName', 'reviewedAt', 'rejectionReason',
@@ -234,6 +236,8 @@ service cloud.firestore {
         && request.resource.data.get('title', '') is string
         && request.resource.data.get('title', '').size() >= 3
         && request.resource.data.get('title', '').size() <= 100
+        && request.resource.data.get('subjectId', '') is string
+        && request.resource.data.get('subjectId', '').size() <= 60
         && request.resource.data.get('purpose', '') is string
         && request.resource.data.get('purpose', '').size() <= 500
         && request.resource.data.get('remarks', '') is string
@@ -343,7 +347,7 @@ service cloud.firestore {
         && request.resource.data.action in [
              'login', 'logout', 'profile_updated',
              'user_approved', 'user_rejected', 'user_updated', 'user_created',
-             'command_queued', 'command_failed',
+             'command_queued', 'command_failed', 'auto_off',
              'reservation_created', 'reservation_approved',
              'reservation_rejected', 'reservation_cancelled',
              'reservation_completed',

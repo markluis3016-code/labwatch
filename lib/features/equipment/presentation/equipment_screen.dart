@@ -98,21 +98,29 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
     final labsById = ref.watch(labsByIdProvider);
     final canEdit = user != null && (user.isAdmin || user.isStaff);
 
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+    final addAction = canEdit
+        ? FilledButton.icon(
+            onPressed: () => _openEditor(labs: labs),
+            icon: const Icon(AppIcons.add, size: 18),
+            label: const Text('Add item'),
+          )
+        : null;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Equipment'),
-        actions: [
-          if (canEdit)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton.icon(
-                onPressed: () => _openEditor(labs: labs),
-                icon: const Icon(AppIcons.add, size: 18),
-                label: const Text('Add item'),
-              ),
+      appBar: shellHandlesChrome
+          ? null
+          : AppBar(
+              title: const Text('Equipment'),
+              actions: [
+                if (addAction != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: addAction,
+                  ),
+              ],
             ),
-        ],
-      ),
+      floatingActionButton: shellHandlesChrome ? addAction : null,
       body: itemsAsync.when(
         loading: () => const LoadingState(label: 'Loading equipment…'),
         error: (error, _) {
@@ -143,11 +151,11 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
           return PageBody(
             child: ListView(
               children: [
-                PageHeader(
-                  breadcrumb: 'Inventory',
-                  title: 'Equipment management',
-                  subtitle:
-                      '${items.length} item(s) across ${labs.length} laboratory record(s).',
+                Text(
+                  '${items.length} item(s) across ${labs.length} laboratory record(s).',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                 ),
                 const SizedBox(height: 16),
                 StatGrid(

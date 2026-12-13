@@ -44,6 +44,44 @@ class ReservationRepository {
       .map((snapshot) =>
           snapshot.docs.map(Reservation.fromDoc).toList(growable: false));
 
+  /// Active reservations for availability checks (approved + pending only).
+  /// No range/orderBy composite index required; overlap is computed in Dart.
+  Stream<List<Reservation>> watchAvailabilityCandidates({int limit = 500}) =>
+      watchAvailabilityCandidatesStatic(db: _db, limit: limit);
+
+  static Stream<List<Reservation>> watchAvailabilityCandidatesStatic({
+    FirebaseFirestore? db,
+    int limit = 500,
+  }) {
+    final firestore = db ?? FirebaseFirestore.instance;
+    return firestore
+        .collection('reservations')
+        .where('status', whereIn: [
+          ReservationStatus.approved.name,
+          ReservationStatus.pending.name,
+        ])
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) =>
+            snapshot.docs.map(Reservation.fromDoc).toList(growable: false));
+  }
+
+  /// Month query uses a single range filter on startAt (no composite index).
+  /// Role/lab/status visibility is applied in Dart; reservation reads are
+  /// allowed for active users by Firestore rules and monthly volume is small.
+  Stream<List<Reservation>> watchMonth(DateTime month, {int limit = 500}) {
+    final start = DateTime(month.year, month.month);
+    final end = DateTime(month.year, month.month + 1);
+    return _reservations
+        .where('startAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('startAt', isLessThan: Timestamp.fromDate(end))
+        .orderBy('startAt')
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) =>
+            snapshot.docs.map(Reservation.fromDoc).toList(growable: false));
+  }
+
   Future<Reservation> create({
     required Lab lab,
     required AppUser actor,
@@ -52,6 +90,7 @@ class ReservationRepository {
     required String title,
     required String purpose,
     String remarks = '',
+    String subjectId = '',
   }) async {
     if (!actor.isInstructor && !actor.isAdmin) {
       throw const AppFailure('Only instructors or administrators can submit laboratory reservations.');
@@ -110,6 +149,7 @@ class ReservationRepository {
           'labName': lab.displayName,
           'laboratoryName': lab.displayName,
           'title': title.trim(),
+          'subjectId': subjectId.trim(),
           'purpose': purpose.trim(),
           'remarks': remarks.trim(),
           'instructorId': actor.uid,
@@ -133,6 +173,11 @@ class ReservationRepository {
         });
       });
     } catch (error) {
+      if (error is FirebaseException && error.code == 'permission-denied') {
+        throw const AppFailure(
+          'You do not have permission to create this reservation. Make sure your account is active and approved by an administrator.',
+        );
+      }
       throw mapFirestoreError(
         error,
         fallback: 'Could not create the reservation.',
@@ -172,6 +217,7 @@ class ReservationRepository {
       status: status,
       purpose: purpose.trim(),
       remarks: remarks.trim(),
+      subjectId: subjectId.trim(),
       reviewerName: status == ReservationStatus.approved ? actorName : null,
       reviewedBy: status == ReservationStatus.approved ? actor.uid : null,
       decidedBy: status == ReservationStatus.approved ? actor.uid : null,
@@ -235,6 +281,11 @@ class ReservationRepository {
         );
       });
     } catch (error) {
+      if (error is FirebaseException && error.code == 'permission-denied') {
+        throw const AppFailure(
+          'Only an active administrator can approve reservations.',
+        );
+      }
       throw mapFirestoreError(
         error,
         fallback: 'Could not approve the reservation.',
@@ -302,6 +353,11 @@ class ReservationRepository {
         },
       );
     } catch (error) {
+      if (error is FirebaseException && error.code == 'permission-denied') {
+        throw const AppFailure(
+          'Only an active administrator can reject reservations.',
+        );
+      }
       throw mapFirestoreError(
         error,
         fallback: 'Could not reject the reservation.',
@@ -514,6 +570,12 @@ final myReservationsProvider = StreamProvider<List<Reservation>>((ref) {
 final approvedReservationsProvider = StreamProvider<List<Reservation>>(
   (ref) => ref.watch(reservationRepositoryProvider).watchApproved(),
 );
+
+final monthReservationsProvider =
+    StreamProvider.family<List<Reservation>, DateTime>((ref, month) {
+  final key = DateTime(month.year, month.month);
+  return ref.watch(reservationRepositoryProvider).watchMonth(key);
+});
 
 final upcomingReservationsProvider = Provider<List<Reservation>>((ref) {
   final reservations =

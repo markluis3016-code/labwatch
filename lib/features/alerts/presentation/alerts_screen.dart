@@ -75,17 +75,21 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     final allowedLabIds = isAdmin ? null : user?.assignedLabIds.toSet();
     final labs = ref.watch(labsByIdProvider);
 
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alerts'),
-        actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () => context.go('/notifications'),
-            icon: const Icon(AppIcons.notification),
-          ),
-        ],
-      ),
+      appBar: shellHandlesChrome
+          ? null
+          : AppBar(
+              title: const Text('Alerts'),
+              actions: [
+                IconButton(
+                  tooltip: 'Notifications',
+                  onPressed: () => context.go('/notifications'),
+                  icon: const Icon(AppIcons.notification),
+                ),
+              ],
+            ),
       body: alertsAsync.when(
         loading: () => const LoadingState(label: 'Loading alerts…'),
         error: (error, _) {
@@ -110,13 +114,21 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  const PageHeader(
-                    breadcrumb: 'Monitoring',
-                    title: 'Alert centre',
-                    subtitle:
-                        'Laboratory conditions, energy-saving checks and '
-                        'equipment reports.',
-                  ),
+                  if (!shellHandlesChrome)
+                    const PageHeader(
+                      breadcrumb: 'Monitoring',
+                      title: 'Alert centre',
+                      subtitle:
+                          'Laboratory conditions, energy-saving checks and '
+                          'equipment reports.',
+                    )
+                  else
+                    Text(
+                      'Laboratory conditions, energy-saving checks and equipment reports.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
                   const SizedBox(height: 16),
                   StatGrid(
                     children: [

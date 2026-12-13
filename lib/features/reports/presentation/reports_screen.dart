@@ -46,18 +46,18 @@ class ReportsScreen extends ConsumerWidget {
 
     final canSeeUsers = user?.isAdmin == true;
 
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports')),
+      appBar: shellHandlesChrome ? null : AppBar(title: const Text('Reports')),
       body: PageBody(
         child: ListView(
           children: [
-            const PageHeader(
-              breadcrumb: 'Analysis',
-              title: 'Reports and exports',
-              subtitle:
-                  'Reports are generated from the records currently available '
-                  'in LabWatch. Energy consumption is not estimated or '
-                  'invented because the system has no metered data.',
+            Text(
+              'Reports are generated from the records currently available in LabWatch. Energy consumption is not estimated or invented because the system has no metered data.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
             const SizedBox(height: 16),
             const InfoBanner(

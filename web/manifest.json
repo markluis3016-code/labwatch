@@ -1,6 +1,6 @@
 {
-    "name": "labwatch",
-    "short_name": "labwatch",
+    "name": "Lab Watch",
+    "short_name": "Lab Watch",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

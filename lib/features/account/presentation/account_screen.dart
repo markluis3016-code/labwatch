@@ -79,8 +79,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: shellHandlesChrome ? null : AppBar(title: const Text('Account')),
       body: PageBody(
         maxWidth: 860,
         child: ListView(
@@ -234,35 +236,73 @@ class _Shortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Show only shortcuts that are not already present in the role's main
+    // navigation to avoid duplicate menu entries.
+    final navRoutes = <String>{
+      '/dashboard',
+      '/more',
+      if (user.isAdmin) ...[
+        '/labs',
+        '/schedule',
+        '/alerts',
+        '/admin/users',
+        '/control',
+        '/activity',
+        '/settings',
+      ] else if (user.isStaff) ...[
+        '/labs',
+        '/schedule',
+        '/alerts',
+      ] else if (user.isInstructor) ...[
+        '/labs',
+        '/schedule',
+        '/alerts',
+      ],
+    };
+
     final items = <_Shortcut>[
-      const _Shortcut(Icons.notifications_none_outlined, 'Notifications', 'Reminders and user notifications', '/notifications'),
-      const _Shortcut(Icons.history, 'Activity history', 'Recorded actions for your access level', '/activity'),
-      const _Shortcut(Icons.assessment_outlined, 'Reports', 'Export laboratory and equipment reports', '/reports'),
+      if (!navRoutes.contains('/notifications'))
+        const _Shortcut(
+          Icons.notifications_none_outlined,
+          'Notifications',
+          'Reminders and user notifications',
+          '/notifications',
+        ),
+      if (!navRoutes.contains('/activity'))
+        const _Shortcut(
+          Icons.history,
+          'Activity history',
+          'Recorded actions for your access level',
+          '/activity',
+        ),
+      if (!navRoutes.contains('/inspections'))
+        const _Shortcut(
+          Icons.fact_check_outlined,
+          'Inspections',
+          'Before-use and after-use checks',
+          '/inspections',
+        ),
+      if (!navRoutes.contains('/reports'))
+        const _Shortcut(
+          Icons.assessment_outlined,
+          'Reports',
+          'Export laboratory and equipment reports',
+          '/reports',
+        ),
+      if (!navRoutes.contains('/control') && user.mayControlDevices)
+        const _Shortcut(
+          Icons.power_settings_new,
+          'Device control',
+          'Light and AC commands (gateway required)',
+          '/control',
+        ),
     ];
 
-    if (user.isAdmin) {
-      items.insertAll(0, const [
-        _Shortcut(Icons.manage_accounts_outlined, 'User management', 'Approve, activate and assign roles', '/admin/users'),
-        _Shortcut(Icons.science_outlined, 'Laboratories', 'Manage laboratories and monitoring', '/labs'),
-        _Shortcut(Icons.settings_outlined, 'System settings', 'Energy threshold and configuration', '/settings'),
-      ]);
-    } else if (user.isStaff) {
-      items.insertAll(0, [
-        const _Shortcut(Icons.science_outlined, 'Laboratories', 'Monitor assigned laboratories', '/labs'),
-        const _Shortcut(Icons.fact_check_outlined, 'Inspections', 'Before-use and after-use checks', '/inspections'),
-        if (user.mayControlDevices)
-          const _Shortcut(Icons.power_settings_new, 'Device control', 'Light and AC commands (gateway required)', '/control'),
-      ]);
-    } else {
-      items.insertAll(0, const [
-        _Shortcut(Icons.science_outlined, 'Laboratories', 'View laboratory availability and details', '/labs'),
-        _Shortcut(Icons.calendar_month_outlined, 'Schedule', 'Reserve laboratories and view bookings', '/schedule'),
-        _Shortcut(Icons.fact_check_outlined, 'Inspections', 'Complete equipment checklists', '/inspections'),
-      ]);
-    }
+    if (items.isEmpty) return const SizedBox.shrink();
 
     return SectionCard(
-      title: 'Navigation',
+      title: 'More tools',
+      subtitle: 'Features not shown in the main navigation.',
       child: Column(
         children: [
           for (var index = 0; index < items.length; index++) ...[

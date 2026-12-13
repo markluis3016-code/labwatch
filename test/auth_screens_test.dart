@@ -21,8 +21,9 @@ void main() {
     await tester.pumpWidget(wrap(const LoginScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Sign in'), findsWidgets);
+    expect(find.text('Sign in to monitor and manage your laboratories.'),
+        findsOneWidget);
     expect(find.text('Forgot password?'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Sign in').last);

@@ -74,32 +74,44 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider).valueOrNull;
+    final userAsync = ref.watch(currentUserProvider);
     final labsAsync = ref.watch(labsProvider);
     final visibleLabs = ref.watch(visibleLabsProvider);
 
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+    final addLabAction = user?.isAdmin == true
+        ? FilledButton.icon(
+            onPressed: () => showLabForm(context, ref),
+            icon: const Icon(AppIcons.add, size: 18),
+            label: const Text('Add lab'),
+          )
+        : null;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Laboratories'),
-        actions: [
-          if (user?.isAdmin == true)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton.icon(
-                onPressed: () => showLabForm(context, ref),
-                icon: const Icon(AppIcons.add, size: 18),
-                label: const Text('Add lab'),
-              ),
+      appBar: shellHandlesChrome
+          ? null
+          : AppBar(
+              title: const Text('Laboratories'),
+              actions: [
+                if (addLabAction != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: addLabAction,
+                  ),
+              ],
             ),
-        ],
-      ),
+      floatingActionButton: shellHandlesChrome ? addLabAction : null,
       body: labsAsync.when(
-        loading: () => const LoadingState(label: 'Loading laboratories…'),
+        loading: () => const LoadingState(label: 'Loading laboratories...'),
         error: (_, __) => ErrorState(
           title: 'Could not load laboratories',
           message: 'Check your connection and your account permissions.',
           onRetry: () => ref.invalidate(labsProvider),
         ),
         data: (_) {
+          if (userAsync.isLoading) {
+            return const LoadingState(label: 'Loading your account...');
+          }
           final labs = visibleLabs;
           final filtered = _filtered(labs);
           return SingleChildScrollView(
@@ -107,12 +119,13 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  PageHeader(
-                    title: 'Laboratory overview',
-                    subtitle: user?.isAdmin == true
+                  Text(
+                    user?.isAdmin == true
                         ? '${labs.length} laboratory record(s). Live occupancy appears on each laboratory page when sensors report.'
                         : '${labs.length} assigned laboratory record(s). You can monitor and control only laboratories assigned to your account.',
-                    breadcrumb: 'Monitoring',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                   const SizedBox(height: 16),
                   _filters(labs),

@@ -15,7 +15,14 @@ class PendingApprovalScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).valueOrNull;
+    final fbUser = ref.watch(firebaseUserProvider).valueOrNull;
     final scheme = Theme.of(context).colorScheme;
+
+    if (fbUser != null && fbUser.emailVerified && user != null && !user.emailVerified) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(authRepositoryProvider).markEmailVerified();
+      });
+    }
 
     if (user == null) {
       return AuthScaffold(

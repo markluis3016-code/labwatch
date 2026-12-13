@@ -76,6 +76,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       unread: unread,
                       collapsed: compactRail,
                       onNavigate: navigate,
+                      onOpenNotifications: () => context.go('/notifications'),
                       onToggleCollapse: () =>
                           setState(() => _collapsed = !_collapsed),
                       onSignOut: signOut,
@@ -96,39 +97,52 @@ class _AppShellState extends ConsumerState<AppShell> {
             );
           }
 
+          final mobileSections = [
+            for (final section in sections)
+              if (section.title != 'Account') section,
+          ];
+
           return Scaffold(
             appBar: AppBar(
               titleSpacing: 4,
               title: Row(
                 children: [
-                  const LabWatchMark(size: 28, rounded: true),
-                  const SizedBox(width: 8),
+                  Icon(
+                    currentItem?.selectedIcon ??
+                        currentItem?.icon ??
+                        Icons.dashboard_outlined,
+                    size: 22,
+                    color: currentItem?.color,
+                  ),
+                  const SizedBox(width: 10),
                   Flexible(
                     child: Text(
-                      currentItem?.label ?? 'LabWatch',
+                      currentItem?.label ?? 'Lab Watch',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
-              actions: [
-                _NotificationsAction(
-                  unread: unread,
-                  onTap: () => context.go('/notifications'),
-                ),
-                IconButton(
-                  tooltip: 'Account',
-                  onPressed: () => context.go('/more'),
-                  icon: const Icon(Icons.person_outline),
-                ),
-              ],
+              actions: location == '/schedule'
+                  ? const <Widget>[]
+                  : [
+                      _NotificationsAction(
+                        unread: unread,
+                        onTap: () => context.go('/notifications'),
+                      ),
+                      IconButton(
+                        tooltip: 'Account',
+                        onPressed: () => _showAccountSheet(user: user),
+                        icon: const Icon(Icons.person_outline),
+                      ),
+                    ],
             ),
             drawer: Drawer(
               width: 320,
               child: SafeArea(
                 child: _NavPanel(
                   user: user,
-                  sections: sections,
+                  sections: mobileSections,
                   selectedPath: currentItem?.path,
                   unread: unread,
                   collapsed: false,
@@ -136,6 +150,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                   onNavigate: (item) {
                     Navigator.of(context).pop();
                     context.go(item.path);
+                  },
+                  onOpenNotifications: () {
+                    Navigator.of(context).pop();
+                    context.go('/notifications');
                   },
                   onSignOut: () async {
                     Navigator.of(context).pop();
@@ -155,6 +173,40 @@ class _AppShellState extends ConsumerState<AppShell> {
         },
       ),
     );
+  }
+
+  Future<void> _showAccountSheet({required AppUser? user}) async {
+    if (user == null) {
+      if (!mounted) return;
+      context.go('/more');
+      return;
+    }
+
+    final sheetContext = context;
+    final action = await showModalBottomSheet<_AccountAction>(
+      context: sheetContext,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _AccountSheet(user: user),
+    );
+    if (!mounted || action == null) return;
+
+    switch (action) {
+      case _AccountAction.editProfile:
+        context.go('/more');
+      case _AccountAction.settings:
+        context.go('/settings');
+      case _AccountAction.logout:
+        final ok = await confirmAction(
+          context,
+          title: 'Sign out',
+          message: 'End this session on this device?',
+          confirmLabel: 'Sign out',
+        );
+        if (!ok || !mounted) return;
+        await ref.read(authRepositoryProvider).signOut();
+    }
   }
 
   static List<_NavItem> _itemsFor(AppUser? user) {
@@ -242,15 +294,18 @@ class _NotificationsAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = IconButton(
+    final bellIcon = unread <= 0
+        ? const Icon(Icons.notifications_none_outlined)
+        : Badge(
+            offset: const Offset(-2, 2),
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            child: const Icon(Icons.notifications_none_outlined),
+          );
+    return IconButton(
       tooltip: 'Notifications',
       onPressed: onTap,
-      icon: const Icon(Icons.notifications_none_outlined),
-    );
-    if (unread <= 0) return icon;
-    return Badge(
-      label: Text(unread > 99 ? '99+' : '$unread'),
-      child: icon,
+      visualDensity: VisualDensity.compact,
+      icon: bellIcon,
     );
   }
 }
@@ -264,6 +319,7 @@ class _NavPanel extends StatelessWidget {
     required this.collapsed,
     required this.onNavigate,
     required this.onSignOut,
+    this.onOpenNotifications,
     this.onToggleCollapse,
     this.inDrawer = false,
   });
@@ -275,6 +331,7 @@ class _NavPanel extends StatelessWidget {
   final bool collapsed;
   final bool inDrawer;
   final ValueChanged<_NavItem> onNavigate;
+  final VoidCallback? onOpenNotifications;
   final VoidCallback? onToggleCollapse;
   final Future<void> Function() onSignOut;
 
@@ -305,6 +362,11 @@ class _NavPanel extends StatelessWidget {
                   const Expanded(
                     child: LabWatchLogo(markSize: 34, compact: true),
                   ),
+                if (!collapsed && !inDrawer && onOpenNotifications != null)
+                  _NotificationsAction(
+                    unread: unread,
+                    onTap: onOpenNotifications!,
+                  ),
                 if (!collapsed && onToggleCollapse != null)
                   IconButton(
                     tooltip: 'Collapse sidebar',
@@ -314,6 +376,11 @@ class _NavPanel extends StatelessWidget {
               ],
             ),
           ),
+          if (collapsed && !inDrawer && onOpenNotifications != null)
+            _NotificationsAction(
+              unread: unread,
+              onTap: onOpenNotifications!,
+            ),
           if (collapsed && onToggleCollapse != null)
             IconButton(
               tooltip: 'Expand sidebar',
@@ -354,12 +421,14 @@ class _NavPanel extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1),
-          _ProfileFooter(
-            user: user,
-            collapsed: collapsed,
-            onSignOut: onSignOut,
-          ),
+          if (!inDrawer) ...[
+            const Divider(height: 1),
+            _ProfileFooter(
+              user: user,
+              collapsed: collapsed,
+              onSignOut: onSignOut,
+            ),
+          ],
         ],
       ),
     );
@@ -384,23 +453,20 @@ class _NavTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final baseColor = item.color ?? scheme.onSurfaceVariant;
     final icon = Icon(
       selected ? item.selectedIcon : item.icon,
-      color: item.path == '/alerts'
-          ? (selected ? AppColors.warning : AppColors.warning)
-          : null,
+      color: baseColor,
     );
     final showBadge = item.path == '/notifications' && unread > 0;
     final leading = showBadge
         ? Badge(label: Text(unread > 99 ? '99+' : '$unread'), child: icon)
         : icon;
 
-    final bg = selected
-        ? scheme.primary.withValues(alpha: 0.12)
-        : Colors.transparent;
-    final border = selected
-        ? Border.all(color: scheme.primary.withValues(alpha: 0.35))
-        : null;
+    final accent = item.color ?? scheme.primary;
+    final bg = selected ? accent.withValues(alpha: 0.12) : Colors.transparent;
+    final border =
+        selected ? Border.all(color: accent.withValues(alpha: 0.35)) : null;
 
     if (collapsed) {
       return Padding(
@@ -421,11 +487,7 @@ class _NavTile extends StatelessWidget {
               ),
               child: IconTheme(
                 data: IconThemeData(
-                  color: item.path == '/alerts'
-                      ? (selected
-                          ? AppColors.warning
-                          : AppColors.warning.withValues(alpha: 0.85))
-                      : (selected ? scheme.primary : scheme.onSurfaceVariant),
+                  color: selected ? accent : accent.withValues(alpha: 0.85),
                 ),
                 child: Center(child: leading),
               ),
@@ -461,11 +523,7 @@ class _NavTile extends StatelessWidget {
               const SizedBox(width: 8),
               IconTheme(
                 data: IconThemeData(
-                  color: item.path == '/alerts'
-                      ? (selected
-                          ? AppColors.warning
-                          : AppColors.warning.withValues(alpha: 0.85))
-                      : (selected ? scheme.primary : scheme.onSurfaceVariant),
+                  color: selected ? accent : accent.withValues(alpha: 0.85),
                 ),
                 child: leading,
               ),
@@ -478,9 +536,7 @@ class _NavTile extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight:
                             selected ? FontWeight.w700 : FontWeight.w500,
-                        color: item.path == '/alerts'
-                            ? (selected ? AppColors.warning : scheme.onSurface)
-                            : (selected ? scheme.primary : scheme.onSurface),
+                        color: selected ? accent : scheme.onSurface,
                       ),
                 ),
               ),
@@ -509,7 +565,7 @@ class _ProfileFooter extends StatelessWidget {
     final scheme = theme.colorScheme;
     final name = user?.displayName.isNotEmpty == true
         ? user!.displayName
-        : (user?.email ?? 'LabWatch');
+        : (user?.email ?? 'Lab Watch');
     final role = user?.role.label ?? '';
     final initials = user?.initials ?? '?';
 
@@ -592,12 +648,19 @@ class _ProfileFooter extends StatelessWidget {
 }
 
 class _NavItem {
-  const _NavItem(this.path, this.icon, this.selectedIcon, this.label);
+  const _NavItem(
+    this.path,
+    this.icon,
+    this.selectedIcon,
+    this.label, {
+    this.color,
+  });
 
   final String path;
   final IconData icon;
   final IconData selectedIcon;
   final String label;
+  final Color? color;
 }
 
 class _NavSection {
@@ -610,63 +673,218 @@ extension<T> on List<T> {
   T? get firstOrNull => isEmpty ? null : first;
 }
 
+enum _AccountAction { editProfile, settings, logout }
+
+class _AccountSheet extends StatelessWidget {
+  const _AccountSheet({required this.user});
+
+  final AppUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name = user.displayName.isNotEmpty ? user.displayName : user.email;
+    final initials = user.initials.isNotEmpty ? user.initials : '?';
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: scheme.primary.withValues(alpha: 0.12),
+                child: Text(
+                  initials,
+                  style: TextStyle(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _RoleBadge(role: user.role.label),
+                        if (!user.isActive)
+                          _RoleBadge(
+                            role: user.status.label,
+                            color: scheme.error,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.manage_accounts_outlined),
+            title: const Text('Edit profile'),
+            subtitle: const Text('Name and contact information'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () =>
+                Navigator.of(context).pop(_AccountAction.editProfile),
+          ),
+          if (user.isAdmin)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings'),
+              subtitle: const Text('System and lab configuration'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).pop(_AccountAction.settings),
+            ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.logout_rounded, color: scheme.error),
+            title: Text(
+              'Log out',
+              style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text('End this session on this device'),
+            onTap: () => Navigator.of(context).pop(_AccountAction.logout),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoleBadge extends StatelessWidget {
+  const _RoleBadge({required this.role, this.color});
+
+  final String role;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tint = color ?? scheme.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: tint.withValues(alpha: 0.25)),
+      ),
+      child: Text(
+        role,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: tint,
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+}
+
 const _dashboard = _NavItem(
   '/dashboard',
   Icons.dashboard_outlined,
   Icons.dashboard_rounded,
   'Dashboard',
+  color: AppColors.royal,
 );
 const _labs = _NavItem(
   '/labs',
   Icons.science_outlined,
   Icons.science_rounded,
   'Laboratories',
+  color: AppColors.info,
 );
 const _alerts = _NavItem(
   '/alerts',
   Icons.warning_amber_outlined,
   Icons.warning_amber_rounded,
   'Alerts',
+  color: AppColors.warning,
 );
 const _schedule = _NavItem(
   '/schedule',
   Icons.event_note_outlined,
   Icons.event_note_rounded,
   'Reservations',
+  color: AppColors.success,
 );
 const _staffReservations = _NavItem(
   '/schedule',
   Icons.event_available_outlined,
   Icons.event_available_rounded,
   'Approved Reservations',
+  color: AppColors.success,
 );
 const _activity = _NavItem(
   '/activity',
   Icons.history_rounded,
   Icons.history_rounded,
   'Activity',
+  color: Color(0xFF7C3AED),
 );
 const _users = _NavItem(
   '/admin/users',
   Icons.manage_accounts_outlined,
   Icons.manage_accounts_rounded,
   'User management',
+  color: AppColors.royal,
 );
 const _deviceMgmt = _NavItem(
   '/control',
   Icons.devices_other_outlined,
   Icons.devices_other_rounded,
   'IoT devices',
+  color: Color(0xFF0F766E),
 );
 const _settings = _NavItem(
   '/settings',
   Icons.settings_outlined,
   Icons.settings_rounded,
   'System settings',
+  color: Color(0xFF475569),
 );
 const _more = _NavItem(
   '/more',
   Icons.person_outline,
   Icons.person_rounded,
   'Account',
+  color: AppColors.royal,
 );

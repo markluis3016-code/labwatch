@@ -125,6 +125,8 @@ class AppUser {
     final note = _nonEmptyString(data['statusNote']);
     final created = data['createdAt'];
     final parsedRole = UserRole.parse(_stringOrNull(data['role']));
+    final status = AccountStatus.parse(_stringOrNull(data['status']));
+    final rawEmailVerified = data['emailVerified'];
 
     return AppUser(
       uid: doc.id,
@@ -135,7 +137,7 @@ class AppUser {
       // An unknown role must not silently gain staff-level permissions, and
       // the router blocks the account entirely until an admin fixes it.
       role: parsedRole ?? UserRole.instructor,
-      status: AccountStatus.parse(_stringOrNull(data['status'])),
+      status: status,
       hasKnownRole: parsedRole != null,
       canControlDevices: data['canControlDevices'] == true,
       assignedLabIds: assigned is List
@@ -144,7 +146,12 @@ class AppUser {
       phone: _string(data['phone']),
       statusNote: note,
       createdAt: created is Timestamp ? created.toDate() : null,
-      emailVerified: data['emailVerified'] is bool ? data['emailVerified'] as bool : true,
+      // Missing field: treat legacy active/disabled accounts as verified, but
+      // pending accounts as unverified so they do not appear for admin approval
+      // before confirming their email.
+      emailVerified: rawEmailVerified is bool
+          ? rawEmailVerified
+          : status != AccountStatus.pending,
     );
   }
 }

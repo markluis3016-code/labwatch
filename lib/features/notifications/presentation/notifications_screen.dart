@@ -38,44 +38,62 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }).toList(growable: false);
 
     final unreadCount = items.where((item) => !readKeys.contains(item.key)).length;
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+
+    Future<void> markAllRead() async {
+      if (user == null) return;
+      try {
+        await ref
+            .read(notificationRepositoryProvider)
+            .markAllRead(user.uid, items.map((item) => item.key));
+      } on AppFailure catch (failure) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(failure.message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+
+    final markAllAction = (user != null && unreadCount > 0)
+        ? TextButton.icon(
+            onPressed: markAllRead,
+            icon: const Icon(AppIcons.doneAll, size: 18),
+            label: const Text('Mark all read'),
+          )
+        : null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          if (user != null && unreadCount > 0)
-            TextButton.icon(
-              onPressed: () async {
-                try {
-                  await ref
-                      .read(notificationRepositoryProvider)
-                      .markAllRead(user.uid, items.map((item) => item.key));
-                } on AppFailure catch (failure) {
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(failure.message),
-                      backgroundColor: Theme.of(context).colorScheme.error,
-                    ),
-                  );
-                }
-              },
-              icon: const Icon(AppIcons.doneAll, size: 18),
-              label: const Text('Mark all read'),
+      appBar: shellHandlesChrome
+          ? null
+          : AppBar(
+              title: const Text('Notifications'),
+              actions: [
+                if (markAllAction != null) markAllAction,
+              ],
             ),
-        ],
-      ),
       body: PageBody(
         maxWidth: 1000,
         child: ListView(
           children: [
-            const PageHeader(
-              breadcrumb: 'Activity',
-              title: 'In-app notifications',
-              subtitle:
-                  'Notifications are derived from real alerts, reservations and '
-                  'account status. Push delivery requires Firebase Cloud '
-                  'Messaging configuration.',
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Notifications are derived from real alerts, reservations and account status. Push delivery requires Firebase Cloud Messaging configuration.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+                if (markAllAction != null) ...[
+                  const SizedBox(width: 8),
+                  markAllAction,
+                ],
+              ],
             ),
             const SizedBox(height: 16),
             const InfoBanner(
@@ -178,35 +196,16 @@ class _NotificationTile extends StatelessWidget {
         onTap: onOpen,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            leading: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                CircleAvatar(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                leading: CircleAvatar(
                   backgroundColor: color.withValues(alpha: 0.12),
                   child: Icon(_icon(item.category), color: color),
                 ),
-                if (unread)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: AppColors.royal,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: theme.colorScheme.surface,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
             title: Row(
               children: [
                 Expanded(
@@ -257,8 +256,27 @@ class _NotificationTile extends StatelessWidget {
                 Text(meta, style: theme.textTheme.bodySmall),
               ],
             ),
-            isThreeLine: true,
-            trailing: const Icon(AppIcons.chevronRight),
+                isThreeLine: true,
+                trailing: const Icon(AppIcons.chevronRight),
+              ),
+              if (unread)
+                Positioned(
+                  top: 0,
+                  left: 8,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.royal,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: theme.colorScheme.surface,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

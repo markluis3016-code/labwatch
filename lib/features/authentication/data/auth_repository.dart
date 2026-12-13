@@ -375,7 +375,11 @@ final firebaseUserProvider = StreamProvider<User?>(
 
 /// Live profile. An approval/role change by an admin takes effect immediately.
 final currentUserProvider = StreamProvider<AppUser?>((ref) {
-  final fbUser = ref.watch(firebaseUserProvider).valueOrNull;
-  if (fbUser == null) return Stream.value(null);
+  final fbUserAsync = ref.watch(firebaseUserProvider);
+  if (fbUserAsync.isLoading) return const Stream<AppUser?>.empty();
+  if (fbUserAsync.hasError) return Stream<AppUser?>.value(null);
+
+  final fbUser = fbUserAsync.valueOrNull;
+  if (fbUser == null) return Stream<AppUser?>.value(null);
   return ref.watch(authRepositoryProvider).watchProfile(fbUser.uid);
 });

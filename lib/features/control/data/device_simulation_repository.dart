@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/device_control_labels.dart';
+
 /// Local-only simulation for device control when no physical IoT gateway is
 /// available.
 ///
@@ -21,8 +23,8 @@ enum SimDeviceKind { light, ac }
 
 extension SimDeviceKindX on SimDeviceKind {
   String get label => switch (this) {
-        SimDeviceKind.light => 'Lights',
-        SimDeviceKind.ac => 'Air conditioning',
+        SimDeviceKind.light => DeviceControlLabels.lights,
+        SimDeviceKind.ac => DeviceControlLabels.airConditioner,
       };
 
   /// Keys used for persisted simulation state and alert source keys.

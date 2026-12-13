@@ -1,4 +1,4 @@
-# LabWatch
+# Lab Watch
 
 IoT-based laboratory monitoring, scheduling and equipment inventory app
 (Flutter + Firebase).

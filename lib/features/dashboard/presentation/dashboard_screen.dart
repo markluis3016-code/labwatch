@@ -24,35 +24,52 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider).valueOrNull;
+    final userAsync = ref.watch(currentUserProvider);
+    final user = userAsync.valueOrNull;
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
     return Scaffold(
       body: PageBody(
         child: ListView(
           children: [
-            const PageHeader(
-              breadcrumb: 'Overview',
-              title: 'Dashboard',
-              subtitle: 'IoT laboratory monitoring and appliance control overview.',
-            ),
-            const SizedBox(height: 16),
-            if (user != null) ...[
-              _Welcome(user: user),
-              const SizedBox(height: 16),
-            ],
-            if (user?.isAdmin == true)
-              _AdminDashboard(user: user!)
-            else if (user?.isStaff == true)
-              _StaffDashboard(user: user!)
-            else if (user?.isInstructor == true)
-              _InstructorDashboard(user: user!)
+            if (!shellHandlesChrome)
+              const PageHeader(
+                breadcrumb: 'Overview',
+                title: 'Dashboard',
+                subtitle:
+                    'IoT laboratory monitoring and appliance control overview.',
+              )
             else
-              const SectionCard(
-                child: EmptyState(
-                  icon: Icons.lock_outline,
-                  title: 'Account not ready',
-                  message: 'Your account role is not configured.',
-                ),
+              Text(
+                'IoT laboratory monitoring and appliance control overview.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
               ),
+            const SizedBox(height: 16),
+            if (userAsync.isLoading)
+              const SectionCard(
+                child: LoadingState(label: 'Loading your account...'),
+              )
+            else ...[
+              if (user != null) ...[
+                _Welcome(user: user),
+                const SizedBox(height: 16),
+              ],
+              if (user?.isAdmin == true)
+                _AdminDashboard(user: user!)
+              else if (user?.isStaff == true)
+                _StaffDashboard(user: user!)
+              else if (user?.isInstructor == true)
+                _InstructorDashboard(user: user!)
+              else
+                const SectionCard(
+                  child: EmptyState(
+                    icon: Icons.lock_outline,
+                    title: 'Account not ready',
+                    message: 'Your account role is not configured.',
+                  ),
+                ),
+            ],
             const SizedBox(height: 16),
             const _DemoModeCard(),
           ],

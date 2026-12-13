@@ -27,8 +27,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final themeMode = ref.watch(themeModeProvider);
     final isAdmin = user?.isAdmin == true;
 
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: shellHandlesChrome ? null : AppBar(title: const Text('Settings')),
       body: PageBody(
         maxWidth: 860,
         child: ListView(
@@ -127,7 +129,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                       CircularProgressIndicator(strokeWidth: 2.5),
                                 )
                               : const Icon(AppIcons.save, size: 18),
-                          label: const Text('Save system settings'),
+                          label: const Text('Save'),
                         ),
                       ],
                     ],
@@ -225,7 +227,6 @@ class _AppearanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final border = selected ? scheme.primary : scheme.outlineVariant;
     return Semantics(
       button: true,
       selected: selected,
@@ -233,23 +234,17 @@ class _AppearanceCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+        child: Ink(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: selected
-                ? scheme.primary.withValues(alpha: 0.08)
-                : scheme.surface,
+            color: scheme.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: border,
-              width: selected ? 1.6 : 1,
-            ),
+            border: Border.all(color: scheme.outlineVariant),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: selected ? scheme.primary : scheme.onSurface),
+              Icon(icon, color: scheme.onSurface),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -259,20 +254,18 @@ class _AppearanceCard extends StatelessWidget {
                       title,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
                           ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                selected ? AppIcons.statusAvailable : AppIcons.statusUnknown,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
               ),
             ],
           ),

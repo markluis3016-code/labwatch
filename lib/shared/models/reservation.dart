@@ -43,6 +43,7 @@ class Reservation {
     this.status = ReservationStatus.pending,
     this.purpose = '',
     this.remarks = '',
+    this.subjectId = '',
     this.createdAt,
     this.updatedAt,
     this.reviewedBy,
@@ -64,6 +65,7 @@ class Reservation {
   final ReservationStatus status;
   final String purpose;
   final String remarks;
+  final String subjectId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final String? reviewedBy;
@@ -121,6 +123,7 @@ class Reservation {
       status: ReservationStatus.parse(data['status']),
       purpose: _string(data['purpose']),
       remarks: _string(data['remarks']),
+      subjectId: _string(data['subjectId']),
       createdAt: _date(data['createdAt']),
       updatedAt: _date(data['updatedAt']),
       reviewedBy: _nullableString(data['reviewedBy']) ?? _nullableString(data['decidedBy']),

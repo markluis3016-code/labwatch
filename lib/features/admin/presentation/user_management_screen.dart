@@ -260,8 +260,10 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
     final usersAsync = ref.watch(allUsersProvider);
     final me = ref.watch(currentUserProvider).valueOrNull;
 
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('User management')),
+      appBar: shellHandlesChrome ? null : AppBar(title: const Text('User management')),
       body: usersAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => _errorState(),

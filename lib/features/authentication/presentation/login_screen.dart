@@ -42,7 +42,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref
           .read(authRepositoryProvider)
           .signIn(_email.text, _password.text);
-      // The router redirects once the auth + profile streams settle.
     } on AppFailure catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
@@ -58,7 +57,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Welcome back',
+      title: 'Sign in',
       subtitle: 'Sign in to monitor and manage your laboratories.',
       child: AutofillGroup(
         child: Form(

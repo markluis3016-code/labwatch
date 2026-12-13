@@ -31,13 +31,15 @@ import 'route_access.dart';
 
 class _AuthListenable extends ChangeNotifier {
   _AuthListenable(Ref ref) {
-    ref.listen(firebaseUserProvider, (_, __) => notifyListeners());
+    // currentUserProvider already depends on firebaseUserProvider, so this
+    // single listener is enough to refresh routing without double-notifying.
     ref.listen(currentUserProvider, (_, __) => notifyListeners());
   }
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authChanges = _AuthListenable(ref);
+  ref.onDispose(authChanges.dispose);
 
   return GoRouter(
     initialLocation: '/splash',

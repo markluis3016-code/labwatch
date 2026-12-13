@@ -49,6 +49,7 @@ class AuthScaffold extends StatelessWidget {
                             children: [
                               Text(
                                 title,
+                                textAlign: TextAlign.center,
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -56,6 +57,7 @@ class AuthScaffold extends StatelessWidget {
                               const SizedBox(height: 6),
                               Text(
                                 subtitle,
+                                textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),

@@ -11,6 +11,8 @@ import '../../authentication/data/auth_repository.dart';
 import '../../labs/data/lab_repository.dart';
 import '../data/device_control_repository.dart';
 import '../data/device_simulation_repository.dart';
+import '../data/auto_device_shutoff.dart';
+import '../domain/device_control_labels.dart';
 import '../../activity/data/activity_repository.dart';
 import 'package:labwatch/core/widgets/app_icons.dart';
 
@@ -38,21 +40,38 @@ class _DeviceControlScreenState extends ConsumerState<DeviceControlScreen> {
     final user = ref.watch(currentUserProvider).valueOrNull;
     final labs = ref.watch(controllableLabsProvider);
     final selected = _resolveSelected(labs);
+    final isAdmin = user?.isAdmin == true;
+
+    // Client-side auto-shutoff fallback (no Cloud Functions configured in this repo/Firebase plan).
+    // Runs every 5 minutes while the admin app is open; idempotent.
+    if (isAdmin) ref.watch(autoDeviceShutoffProvider);
+
+    final subtitle = isAdmin
+        ? 'Monitor gateway connectivity and control laboratory lights and air conditioner across all laboratories.'
+        : 'Manage laboratory lights and air conditioner for your assigned laboratories. Gateway connectivity is shown per laboratory.';
+
+    final shellHandlesChrome = Scaffold.maybeOf(context)?.hasDrawer ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Device control')),
+      appBar: shellHandlesChrome ? null : AppBar(title: const Text('Device control')),
       body: PageBody(
         child: ListView(
           children: [
-            PageHeader(
-              breadcrumb: user?.isAdmin == true ? 'Management' : 'Operations',
-              title: user?.isAdmin == true
-                  ? 'IoT device management & control'
-                  : 'Laboratory device control',
-              subtitle: user?.isAdmin == true
-                  ? 'Monitor gateway connectivity and control laboratory lights and air conditioning across all laboratories.'
-                  : 'Manage laboratory lights and air conditioning for your assigned laboratories. Gateway connectivity is shown per laboratory.',
-            ),
+            if (!shellHandlesChrome)
+              PageHeader(
+                breadcrumb: isAdmin ? 'Management' : 'Operations',
+                title: isAdmin
+                    ? 'IoT device management & control'
+                    : 'Laboratory device control',
+                subtitle: subtitle,
+              )
+            else
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
             const SizedBox(height: 16),
             if (user == null || !user.mayControlDevices)
               const SectionCard(
@@ -127,10 +146,9 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
 
   Lab get lab => widget.lab;
 
-  Future<void> _setDevice(
+  Future<void> _turnOff(
     BuildContext context, {
     required SimDeviceKind device,
-    required bool turnOn,
   }) async {
     if (_processing.contains(device)) return;
     final user = ref.read(currentUserProvider).valueOrNull;
@@ -151,21 +169,21 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
 
     setState(() => _processing.add(device));
     try {
-      // When a real gateway is connected, queue a command for IoT confirmation.
+      // When a real gateway is connected, queue an OFF command for IoT confirmation.
       if (lab.gatewayOnline) {
         await ref.read(deviceControlRepositoryProvider).queue(
               lab: lab,
               device: device == SimDeviceKind.light
                   ? CommandDevice.light
                   : CommandDevice.ac,
-              turnOn: turnOn,
+              turnOn: false,
               actor: user,
             );
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${device.label} ${turnOn ? 'ON' : 'OFF'} command sent. Waiting for device confirmation.',
+              '${device.label} OFF command sent. Waiting for device confirmation.',
             ),
           ),
         );
@@ -183,7 +201,7 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
                 labId: lab.id,
                 labName: lab.displayName,
                 device: device,
-                turnOn: turnOn,
+                turnOn: false,
                 actorUid: user.uid,
                 actorName:
                     user.displayName.isNotEmpty ? user.displayName : user.email,
@@ -192,19 +210,14 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
       if (!changed) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '${device.label} is already ${turnOn ? 'ON' : 'OFF'}.',
-              ),
-            ),
+            SnackBar(content: Text('${device.label} is already OFF.')),
           );
         }
         return;
       }
 
-      // If a simulated appliance is switched OFF, resolve its forgotten-appliance
-      // warning incident (if any) so notification status becomes Resolved.
-      if (!turnOn && previousTurnedOnAt != null) {
+      // Resolve forgotten-appliance warning incident (if any) when turned OFF.
+      if (previousTurnedOnAt != null) {
         await ref.read(forgottenApplianceWatcherProvider).resolveForAppliance(
               labId: lab.id,
               appliance: device,
@@ -221,15 +234,13 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
             userRole: user.role.name,
             resource: device == SimDeviceKind.light ? 'lights' : 'aircon',
             result: 'simulated',
-            details: '${device.label} turned ${turnOn ? 'ON' : 'OFF'} for ${lab.displayName} (simulation)',
+            details: '${device.label} turned OFF for ${lab.displayName} (simulation)',
           );
 
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            '[Simulation] ${device.label} turned ${turnOn ? 'ON' : 'OFF'}.',
-          ),
+          content: Text('[Simulation] ${device.label} turned OFF.'),
         ),
       );
     } catch (e) {
@@ -240,7 +251,7 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
             userRole: user.role.name,
             resource: device == SimDeviceKind.light ? 'lights' : 'aircon',
             result: 'failed',
-            details: 'Failed to turn ${turnOn ? 'ON' : 'OFF'} ${device.label} for ${lab.displayName}: $e',
+            details: 'Failed to turn OFF ${device.label} for ${lab.displayName}: $e',
           );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -259,7 +270,6 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
       }
     }
   }
-
   static IconData _iconFor(SimDeviceKind device) => switch (device) {
         SimDeviceKind.light => AppIcons.lightbulb,
         SimDeviceKind.ac => AppIcons.ac,
@@ -299,15 +309,9 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
           turnedOnAt: state.turnedOnAt(device),
           lastUpdatedAt: _lastUpdateFor(history, device),
           processing: _processing.contains(device),
-          onTurnOn: () => _setDevice(
+          onTurnOff: () => _turnOff(
             context,
             device: device,
-            turnOn: true,
-          ),
-          onTurnOff: () => _setDevice(
-            context,
-            device: device,
-            turnOn: false,
           ),
         ),
     ];
@@ -318,15 +322,15 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
         SectionCard(
           title: lab.displayName,
           subtitle: labMeta.isEmpty
-              ? 'IoT lighting and air conditioning (simulation)'
-              : '$labMeta · IoT lighting and air conditioning (simulation)',
+              ? DeviceControlLabels.labDescription
+              : DeviceControlLabels.labDescriptionWithMeta(labMeta),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InfoBanner(
                 text: lab.gatewayOnline
-                    ? 'Gateway connected. ON/OFF commands are sent to the IoT service and the interface updates after device confirmation. All actions are recorded in activity logs.'
-                    : 'SIMULATION MODE: No IoT gateway is connected. Lighting and air conditioning states are simulated locally for development/testing. No physical device is controlled.',
+                    ? 'Gateway connected. OFF commands are sent to the IoT service and the interface updates after device confirmation. All actions are recorded in activity logs.'
+                    : DeviceControlLabels.simulationModeBanner,
                 icon: AppIcons.info,
               ),
               const SizedBox(height: 12),
@@ -408,14 +412,12 @@ class _LabSimulationControlState extends ConsumerState<_LabSimulationControl> {
         const SizedBox(height: 14),
         SectionCard(
           title: 'Recent device activity',
-          subtitle: 'Simulated actions performed from this device control panel.',
+          subtitle: DeviceControlLabels.recentActivitySubtitle,
           child: history.isEmpty
               ? const EmptyState(
                   icon: AppIcons.commandHistory,
                   title: 'No activity yet',
-                  message:
-                      'Turn the simulated lights or air conditioning on/off to '
-                      'record an action for this laboratory.',
+                  message: DeviceControlLabels.emptyActivityMessage,
                 )
               : Column(
                   children: [
@@ -460,7 +462,6 @@ class _SimDeviceCard extends StatelessWidget {
     required this.title,
     required this.icon,
     required this.isOn,
-    required this.onTurnOn,
     required this.onTurnOff,
     this.turnedOnAt,
     this.lastUpdatedAt,
@@ -473,7 +474,6 @@ class _SimDeviceCard extends StatelessWidget {
   final DateTime? turnedOnAt;
   final DateTime? lastUpdatedAt;
   final bool processing;
-  final VoidCallback onTurnOn;
   final VoidCallback onTurnOff;
 
   @override
@@ -487,7 +487,6 @@ class _SimDeviceCard extends StatelessWidget {
     final statusColor = isOn ? AppColors.success : scheme.onSurfaceVariant;
     final statusIcon = isOn ? AppIcons.statusAvailable : AppIcons.statusOffline;
 
-    final turnOnBusy = processing && !isOn;
     final turnOffBusy = processing && isOn;
 
     Widget actionLabel({
@@ -589,36 +588,16 @@ class _SimDeviceCard extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: (isOn || processing) ? null : onTurnOn,
-                  icon: turnOnBusy
-                      ? const SizedBox.shrink()
-                      : const Icon(AppIcons.power, size: 18),
-                  label: actionLabel(
-                    busy: turnOnBusy,
-                    label: 'Turn on',
-                    icon: AppIcons.power,
-                  ),
-                ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: (!isOn || processing) ? null : onTurnOff,
+              child: actionLabel(
+                busy: turnOffBusy,
+                label: 'Turn off',
+                icon: AppIcons.statusOffline,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: (!isOn || processing) ? null : onTurnOff,
-                  icon: turnOffBusy
-                      ? const SizedBox.shrink()
-                      : const Icon(AppIcons.statusOffline, size: 18),
-                  label: actionLabel(
-                    busy: turnOffBusy,
-                    label: 'Turn off',
-                    icon: AppIcons.statusOffline,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -638,10 +617,8 @@ class _SimActivityTile extends StatelessWidget {
     final who = entry.actorName.isNotEmpty ? entry.actorName : 'A user';
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        on ? AppIcons.toggleOn : AppIcons.toggleOff,
-        color: color,
-      ),
+      minLeadingWidth: 0,
+      horizontalTitleGap: 0,
       title: Text(
         '$who ${entry.actionLabel} ${entry.labName} ${entry.device.label}',
       ),
@@ -673,7 +650,7 @@ class _RealCommandTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: color),
       title: Text(
-        '${command.device == CommandDevice.light ? 'Lights' : 'Air conditioning'} '
+        '${command.device == CommandDevice.light ? DeviceControlLabels.lights : DeviceControlLabels.airConditioner} '
         '${command.action.toUpperCase()}',
       ),
       subtitle: Text(
