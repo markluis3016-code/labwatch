@@ -1,0 +1,41 @@
+# Normalize text files and keep shell scripts LF for Vercel/Linux builds.
+* text=auto
+
+*.sh text eol=lf
+*.dart text
+*.yaml text
+*.yml text
+*.json text
+*.md text
+*.html text
+*.css text
+*.js text
+*.ts text
+*.xml text
+*.gradle text
+*.properties text
+*.kt text
+*.kts text
+*.swift text
+*.plist text
+*.pbxproj text
+*.xcconfig text
+*.xcscheme text
+*.storyboard text
+*.xib text
+*.rc text
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.jar binary
+*.keystore binary
+*.ttf binary
+*.otf binary
+*.so binary
+*.dll binary
+*.exe binary
